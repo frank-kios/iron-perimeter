@@ -144,6 +144,7 @@
 | อาการ | วิธีแก้ |
 |---|---|
 | งาน Unity ถูกข้าม มี notice "Unity jobs skipped" | ยังไม่ได้ใส่ secrets ครบ 3 ตัว หรือพิมพ์ชื่อผิด (ต้องเป็น `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD`) |
+| CI ขึ้น error "contains the activation REQUEST (.alf)" | คุณวางเนื้อหาไฟล์ `.alf` (ไฟล์คำขอ ขนาดประมาณ 800 ไบต์) ลงใน secret ให้เอาไฟล์ `.alf` ไปอัปโหลดที่ https://license.unity3d.com/manual ก่อน แล้วดาวน์โหลดไฟล์ `.ulf` ที่ได้กลับมา และวางเนื้อหาของไฟล์ `.ulf` นั้นแทน |
 | CI ขึ้น error "UNITY_LICENSE is not a Unity license file" หรือ log ว่า "Cannot load ULF license: Data at the root level is invalid" | ค่าใน secret `UNITY_LICENSE` ไม่ใช่เนื้อหาไฟล์ `.ulf` (ไฟล์จริงเป็น XML ยาวประมาณ 2-3 KB ขึ้นต้นด้วย `<?xml` และมีคำว่า `<License`) ให้เปิดไฟล์ `.ulf` ด้วย Notepad -> Ctrl+A -> Ctrl+C แล้ววางทั้งก้อนลงใน secret ใหม่ (ไม่ใช่ชื่อไฟล์ ไม่ใช่ path ไม่ใช่ serial) |
 | ขึ้นข้อความทำนอง "No valid Unity Editor license" / activation failed | ตรวจว่าคัดลอกไฟล์ `.ulf` ครบทั้งก้อน, ไม่มีช่องว่าง/ตัวอักษรเกิน, ใช้อีเมล/รหัสผ่านของบัญชีเดียวกับที่ activate |
 | ขึ้นทำนอง "no available seats" / seat ถูกใช้อยู่ | เข้า https://id.unity.com -> ส่วน Subscriptions/Licenses/Activations ของบัญชี -> ปลด activation เก่า แล้ว Sign out จาก Unity Hub บนทุกเครื่อง จากนั้น Re-run job |

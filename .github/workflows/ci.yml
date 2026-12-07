@@ -79,6 +79,9 @@ jobs:
           print("UNITY_LICENSE bytes:", len(data), "lines:", data.count(b"\n") + 1)
           looks_like_ulf = b"<?xml" in data and b"<License" in data and b"Signature" in data
           print("looks like a Unity .ulf file:", looks_like_ulf)
+          if b"<MachineBindings" in data and b"Signature" not in data:
+              print("::error title=UNITY_LICENSE contains the activation REQUEST (.alf), not the license (.ulf)::Upload the .alf at https://license.unity3d.com/manual, download the resulting .ulf file, and paste ITS text into UNITY_LICENSE. See docs/SETUP_TH.md route A.")
+              sys.exit(1)
           if not looks_like_ulf:
               print("::error title=UNITY_LICENSE is not a Unity license file::The secret must contain the whole text of Unity_lic.ulf (an XML file of about 2-3 KB starting with <?xml and containing <License ...>). See docs/SETUP_TH.md step 3.")
               sys.exit(1)
