@@ -1,4 +1,5 @@
 name: CI
+# Runs on every PR and on main; Unity jobs need the UNITY_* secrets (docs/SETUP_TH.md).
 
 on:
   push:
