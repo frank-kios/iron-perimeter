@@ -1,0 +1,52 @@
+# Normalise line endings for all text files
+* text=auto
+
+# Unity YAML assets are text; keep them LF and treat as text for diffs
+*.unity   text eol=lf linguist-language=YAML
+*.prefab  text eol=lf linguist-language=YAML
+*.asset   text eol=lf linguist-language=YAML
+*.mat     text eol=lf linguist-language=YAML
+*.anim    text eol=lf linguist-language=YAML
+*.controller text eol=lf linguist-language=YAML
+*.meta    text eol=lf
+*.cs      text eol=lf diff=csharp
+*.shader  text eol=lf
+*.hlsl    text eol=lf
+*.asmdef  text eol=lf
+*.json    text eol=lf
+*.sh      text eol=lf
+*.yml     text eol=lf
+*.md      text eol=lf
+
+# Binary types: never attempt text conversion
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.tga  binary
+*.psd  binary
+*.fbx  binary
+*.glb  binary
+*.blend binary
+*.wav  binary
+*.ogg  binary
+*.mp3  binary
+*.ttf  binary
+*.otf  binary
+*.dll  binary
+*.so   binary
+
+# Git LFS is intentionally NOT enabled yet (see docs/ASSET_PIPELINE.md / README):
+# GitHub's free LFS quota (1 GB storage + 1 GB/month bandwidth) is consumed by every CI
+# checkout, and our art is procedural/small. When binary assets exceed ~50 MB total,
+# uncomment the lines below, run `git lfs migrate import --include=...`, and set
+# `lfs: true` in the GitHub Actions checkout steps.
+#*.png  filter=lfs diff=lfs merge=lfs -text
+#*.jpg  filter=lfs diff=lfs merge=lfs -text
+#*.tga  filter=lfs diff=lfs merge=lfs -text
+#*.psd  filter=lfs diff=lfs merge=lfs -text
+#*.fbx  filter=lfs diff=lfs merge=lfs -text
+#*.glb  filter=lfs diff=lfs merge=lfs -text
+#*.blend filter=lfs diff=lfs merge=lfs -text
+#*.wav  filter=lfs diff=lfs merge=lfs -text
+#*.ogg  filter=lfs diff=lfs merge=lfs -text
+#*.mp3  filter=lfs diff=lfs merge=lfs -text
