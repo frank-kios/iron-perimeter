@@ -53,9 +53,11 @@ jobs:
           path: TestResults
 
   # ---------------------------------------------------------------------------
-  # Decide whether Unity jobs can run. Secrets cannot be used in `if:` directly.
-  # Without UNITY_LICENSE (a one-time manual step, see docs/SETUP_TH.md) the
-  # Unity jobs are skipped instead of failing, so PRs stay reviewable.
+  # Unity jobs are OPTIONAL: they need a real Unity license file (.ulf) in the UNITY_LICENSE
+  # secret, which Unity Personal cannot provide for CI (see docs/SETUP_TH.md appendix).
+  # This job never fails: when the secrets are missing or the license does not look like a
+  # .ulf, the Unity jobs are skipped with a notice and the license-free core tests stay the
+  # required check. Secrets cannot be used in `if:` directly, hence this job.
   # ---------------------------------------------------------------------------
   unity-license-check:
     name: Detect Unity license secret
@@ -69,23 +71,29 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
-          if [ -n "$UNITY_LICENSE" ] && [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
-            echo "has_license=true" >> "$GITHUB_OUTPUT"
-            # Shape-only diagnostics (never prints secret content) to catch copy/paste mistakes early.
-            python3 - <<'PY'
-          import os, sys
-          data = os.environ["UNITY_LICENSE"].encode("utf-8")
-          print("UNITY_LICENSE bytes:", len(data), "lines:", data.count(b"\n") + 1)
-          looks_like_ulf = b"<?xml" in data and b"<License" in data and b"Signature" in data
-          print("looks like a Unity .ulf file:", looks_like_ulf)
-          if not looks_like_ulf:
-              print("::error title=UNITY_LICENSE is not a Unity license file::The secret must contain the whole text of Unity_lic.ulf (an XML file of about 2-3 KB starting with <?xml and containing <License ...>). See docs/SETUP_TH.md step 3.")
-              sys.exit(1)
+          python3 - <<'PY'
+          import os
+          license_text = os.environ.get("UNITY_LICENSE", "").encode("utf-8")
+          has_credentials = bool(os.environ.get("UNITY_EMAIL")) and bool(os.environ.get("UNITY_PASSWORD"))
+          looks_like_ulf = b"<?xml" in license_text and b"<License" in license_text and b"Signature" in license_text
+          ok = has_credentials and looks_like_ulf
+          if ok:
+              reason = ""
+          elif not license_text:
+              reason = "UNITY_LICENSE is not set."
+          elif b"<MachineBindings" in license_text and b"Signature" not in license_text:
+              reason = "UNITY_LICENSE holds an activation request (.alf), not a license (.ulf)."
+          elif not looks_like_ulf:
+              reason = "UNITY_LICENSE does not look like a Unity .ulf license file."
+          else:
+              reason = "UNITY_EMAIL / UNITY_PASSWORD are not set."
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write("has_license=" + ("true" if ok else "false") + "\n")
+          if ok:
+              print("Unity license secret looks valid; Unity jobs will run.")
+          else:
+              print("::notice title=Unity jobs skipped::" + reason + " Unity jobs are optional; builds are done locally (docs/SETUP_TH.md).")
           PY
-          else
-            echo "has_license=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Unity jobs skipped::UNITY_LICENSE / UNITY_EMAIL / UNITY_PASSWORD secrets are not set. Follow docs/SETUP_TH.md."
-          fi
 
   unity-tests:
     name: Unity tests (${{ matrix.testMode }})
