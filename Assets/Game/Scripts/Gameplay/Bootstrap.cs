@@ -31,6 +31,9 @@ namespace IronPerimeter.Gameplay
             var camera = gameCamera != null ? gameCamera : Camera.main;
             Game = GameController.Create(litShader, unlitShader, camera);
             Game.AutopilotEnabled = autopilot;
+            var input = Game.gameObject.AddComponent<GameInput>();
+            input.Initialize(Game);
+            Game.gameObject.AddComponent<GameUI>().Initialize(Game, input);
             Game.gameObject.AddComponent<DebugOverlay>().Initialize(Game);
         }
 

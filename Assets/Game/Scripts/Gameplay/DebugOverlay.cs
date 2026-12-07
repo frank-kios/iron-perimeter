@@ -38,15 +38,15 @@ namespace IronPerimeter.Gameplay
             _text = labelObject.AddComponent<Text>();
             _text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _text.fontSize = 28;
-            _text.alignment = TextAnchor.LowerLeft;
+            _text.alignment = TextAnchor.UpperLeft;
             _text.color = new Color(1f, 1f, 1f, 0.8f);
             _text.raycastTarget = false;
             var rect = _text.rectTransform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = new Vector2(1f, 0f);
-            rect.pivot = new Vector2(0f, 0f);
-            rect.anchoredPosition = new Vector2(16f, 16f);
-            rect.sizeDelta = new Vector2(-32f, 220f);
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(16f, -136f);
+            rect.sizeDelta = new Vector2(-32f, 200f);
         }
 
         private void Update()

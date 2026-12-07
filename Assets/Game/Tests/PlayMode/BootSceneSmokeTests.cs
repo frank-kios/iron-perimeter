@@ -59,5 +59,31 @@ namespace IronPerimeter.Tests
             Assert.GreaterOrEqual(game.Battle.Kills, 5, "towers should kill enemies");
             Assert.IsTrue(sawEnemyView, "enemy views should be spawned");
         }
+
+        [UnityTest]
+        public IEnumerator PlayerPlacementCreatesTowerViewAndUi()
+        {
+            yield return LoadBoot();
+
+            var game = Object.FindFirstObjectByType<Bootstrap>().Game;
+            Assert.IsNotNull(Object.FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>());
+            Assert.IsNotNull(GameObject.Find("GameCanvas"));
+
+            var session = game.Session;
+            session.BeginPlacing(TowerKind.MachineGun);
+            session.TapCell(new GridCoord(3, 6));
+            yield return null;
+            Assert.IsTrue(session.CanConfirm);
+            Assert.AreEqual(PlacementResult.Ok, session.Confirm());
+            yield return null;
+            yield return null;
+
+            Assert.AreEqual(1, game.Battle.Towers.Count);
+            Assert.AreEqual(1, game.BattleView.ActiveTowerViews);
+
+            var viewport = game.CameraRig.Viewport;
+            Assert.Greater(viewport.width, 0.4f);
+            Assert.Greater(viewport.height, 0.3f);
+        }
     }
 }

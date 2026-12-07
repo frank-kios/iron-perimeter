@@ -10,7 +10,7 @@ namespace IronPerimeter.Gameplay
     public sealed class GameController : MonoBehaviour
     {
         public const float SimStep = 0.05f;
-        public const int MaxStepsPerFrame = 8;
+        public const int MaxStepsPerFrame = 12;
         private const float AutopilotInterval = 0.5f;
 
         private float _accumulator;
@@ -31,7 +31,12 @@ namespace IronPerimeter.Gameplay
 
         public CameraRig CameraRig { get; private set; }
 
+        public BuildSession Session { get; private set; }
+
         public bool Paused { get; set; }
+
+        /// <summary>Simulation speed (1-3x). Applies to the sim clock only.</summary>
+        public int SpeedMultiplier { get; set; } = 1;
 
         public bool AutopilotEnabled
         {
@@ -73,6 +78,9 @@ namespace IronPerimeter.Gameplay
             LevelIndex = Mathf.Clamp(levelIndex, 0, Catalog.levels.Length - 1);
             var level = Catalog.levels[LevelIndex].ToLevelDef();
             Battle = new Battle(level, Catalog.CreateBalance());
+            Session = new BuildSession(Battle);
+            Paused = false;
+            SpeedMultiplier = 1;
             Space = new GridSpace(Battle.Map.Width, Battle.Map.Height);
             Art = new PlaceholderArt(_materials);
             _accumulator = 0f;
@@ -116,7 +124,7 @@ namespace IronPerimeter.Gameplay
         {
             if (!Paused)
             {
-                _accumulator += Time.deltaTime;
+                _accumulator += Time.deltaTime * SpeedMultiplier;
                 var steps = 0;
                 while (_accumulator >= SimStep && steps < MaxStepsPerFrame)
                 {
@@ -133,6 +141,14 @@ namespace IronPerimeter.Gameplay
             }
 
             BattleView.Sync(Time.deltaTime);
+        }
+
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (pauseStatus && Battle != null && Battle.Phase == BattlePhase.Playing)
+            {
+                Paused = true;
+            }
         }
 
         private void RunAutopilot()

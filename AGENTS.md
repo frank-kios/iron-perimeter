@@ -20,8 +20,9 @@ the architecture and gameplay rules below are the engineering summary.
 
 ```
 Assets/Game/
-  Scripts/Core/       IronPerimeter.Core      PURE C# (noEngineReferences). Grid, pathfinding, validation, waves, economy.
-  Scripts/Gameplay/   IronPerimeter.Gameplay  MonoBehaviours, pooling, towers/enemies views, camera, input.
+  Scripts/Core/       IronPerimeter.Core      PURE C# (noEngineReferences). Grid, pathfinding, validation, waves, economy,
+                                              battle sim, camera fit, gesture recognizer, build-session state machine.
+  Scripts/Gameplay/   IronPerimeter.Gameplay  MonoBehaviours: data (SOs), art, views, camera, input (Input/), uGUI built in code (UI/).
   Scripts/Editor/     IronPerimeter.Editor    Editor-only tools (build script). Editor platform only.
   Tests/EditMode/     IronPerimeter.Tests.EditMode   Editor tests. Pure-logic tests go in Tests/EditMode/Core/.
   Tests/PlayMode/     IronPerimeter.Tests.PlayMode   Scene smoke tests.
@@ -76,8 +77,8 @@ Dependency direction: Gameplay -> Core. Never Core -> Gameplay. Tests -> anythin
 6. `[SerializeField]` private fields; renaming needs `[FormerlySerializedAs]` or data is lost.
 7. Do not hand-edit `.unity`/`.prefab` YAML unless unavoidable; if you must, keep fileIDs unique and keep
    `SceneRoots` in sync. Prefer building objects from code or creating scenes/prefabs with Editor scripts.
-8. `Time.timeScale` affects `Time.deltaTime` and `WaitForSeconds`; speed buttons (1x/2x/3x) rely on it. Use
-   `Time.unscaledDeltaTime` for UI animation.
+8. Game speed (1x/2x/3x) multiplies the simulation clock in `GameController` (`SpeedMultiplier`); `Time.timeScale`
+   stays 1 so UI, effects and input timing are unaffected. Use `Time.unscaledTime` for gesture timing.
 9. `Screen.orientation`/`Screen.width` change a frame after rotation; recompute layout when the size changes
    (poll in `Update`, compare with last size).
 10. Editor-only code (`UnityEditor`) must live in the Editor asmdef or inside `#if UNITY_EDITOR`; otherwise the Android build fails.
