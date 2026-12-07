@@ -1,0 +1,49 @@
+name: Request Unity activation file
+
+# Manual helper for the one-time license setup (see docs/SETUP_TH.md, route A).
+# Generates the Unity manual activation request (.alf) inside the same editor image CI uses, so nobody needs a
+# local Unity install. No secrets are used and nothing sensitive is produced: the .alf only describes the machine.
+# Implemented with plain docker instead of game-ci/unity-request-activation-file, which is no longer maintained.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [cursor/gameci-manual-activation-ce5a]
+
+permissions:
+  contents: read
+
+env:
+  # Keep in sync with ProjectSettings/ProjectVersion.txt and GAMECI_IMAGE_VERSION in ci.yml.
+  UNITY_VERSION: "6000.3.30f1"
+  GAMECI_IMAGE_VERSION: "4"
+
+jobs:
+  request:
+    name: Create .alf
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check Unity version matches the project pin
+        run: |
+          pinned=$(sed -n 's/^m_EditorVersion: //p' ProjectSettings/ProjectVersion.txt)
+          echo "project pin: $pinned, workflow: $UNITY_VERSION"
+          test "$pinned" = "$UNITY_VERSION"
+
+      - name: Generate activation request file
+        run: |
+          mkdir -p alf
+          image="unityci/editor:ubuntu-${UNITY_VERSION}-base-${GAMECI_IMAGE_VERSION}"
+          docker run --rm -v "$PWD/alf:/out" -w /out "$image" \
+            unity-editor -batchmode -nographics -createManualActivationFile -logfile - || true
+          ls -la alf
+          test -n "$(ls alf/*.alf 2>/dev/null)" || { echo "::error::No .alf file was produced"; exit 1; }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Unity_v${{ env.UNITY_VERSION }}.alf
+          path: alf/*.alf
+          if-no-files-found: error
+          retention-days: 3
