@@ -12,7 +12,7 @@
 
 ## สิ่งที่ต้องมี
 
-- คอมพิวเตอร์ 1 เครื่อง (Windows / Mac / Linux ก็ได้) สำหรับ **ขั้นตอนที่ 1-3 เท่านั้น** (ใช้ครั้งเดียว)
+- คอมพิวเตอร์ 1 เครื่อง (Windows / Mac / Linux ก็ได้) สำหรับ **ขั้นตอนที่ 1-4 เท่านั้น** (ใช้ครั้งเดียว; ทาง A ใช้แค่เว็บเบราว์เซอร์)
 - บัญชี Unity ID (สมัครฟรีที่ https://id.unity.com)
 - บัญชี GitHub ที่เป็นเจ้าของ repo `frank-kios/iron-perimeter`
 - โทรศัพท์ Android สำหรับทดสอบ (Android 8.0 ขึ้นไป)
@@ -22,17 +22,42 @@
 
 ---
 
-## ขั้นตอนที่ 1: ติดตั้ง Unity Hub และขอ license ฟรี
+## ขั้นตอนที่ 1-2: ขอไฟล์ license (`.ulf`) ของ Unity Personal
+
+มี 2 ทาง เลือกทางเดียวพอ ทั้งสองทางให้ผลเหมือนกันคือ "ข้อความ license ทั้งก้อน" ที่จะเอาไปใส่ในขั้นตอนที่ 3
+
+> **สำคัญ:** ใน Unity Hub รุ่นใหม่ (3.7 ขึ้นไป) พอ Sign in แล้ว Unity Personal จะถูกเปิดใช้งานให้อัตโนมัติ
+> จึงอาจ **ไม่มีปุ่ม Add / Get a free personal license ให้กด** และไฟล์ `Unity_lic.ulf` จะ **ยังไม่ถูกสร้าง**
+> จนกว่าจะมีการติดตั้งและเปิด Unity Editor จริงบนเครื่องนั้นหนึ่งครั้ง (ทางที่ B ด้านล่างจึงต้องลง Editor)
+
+### ทาง A: ขอไฟล์ผ่าน GitHub Actions (ไม่ต้องติดตั้ง Unity เลย ใช้ประมาณ 10 นาที)
+
+ลองทางนี้ก่อน เพราะไม่ต้องดาวน์โหลดอะไร แต่ **มีความเสี่ยง:** เอกสารของ Unity ระบุว่าการ activate แบบ manual
+"ไม่รองรับ Unity Personal" ถ้าหน้าเว็บในข้อ A5 ไม่ให้เลือก Unity Personal หรือไม่ยอมออกไฟล์ `.ulf` ให้ข้ามไปทาง B
+(workflow ที่ใช้อยู่ที่ `.github/workflows/request-activation-file.yml`)
+
+1. เปิด https://github.com/frank-kios/iron-perimeter -> แท็บ **Actions**
+2. ซ้ายมือเลือก workflow **Request Unity activation file** -> ปุ่ม **Run workflow** (เลือก branch `main`) -> **Run workflow** สีเขียว
+   (ครั้งแรกต้องดาวน์โหลด Docker image ประมาณ 5 GB ใช้เวลา 3-10 นาที)
+3. เมื่อ run เสร็จ (เครื่องหมายถูกสีเขียว) เปิด run นั้น -> เลื่อนลงไปส่วน **Artifacts** -> ดาวน์โหลด
+   `Unity_v6000.3.30f1.alf` (จะได้ไฟล์ zip ให้แตกออกมาเป็นไฟล์ `.alf`)
+4. เปิด https://license.unity3d.com/manual แล้วล็อกอินด้วย Unity ID
+5. อัปโหลดไฟล์ `.alf` -> เลือก **Unity Personal Edition** (และตอบว่าไม่ได้ใช้เพื่อการค้าเกินเพดาน ตามจริง) -> **Next**
+6. กด **Download license file** จะได้ไฟล์นามสกุล `.ulf`
+7. ไปขั้นตอนที่ 3 โดยใช้เนื้อหาในไฟล์ `.ulf` นี้เป็นค่า `UNITY_LICENSE`
+
+### ทาง B: ผ่าน Unity Hub + Unity Editor บนคอมของคุณ (ได้ผลแน่นอน แต่ต้องดาวน์โหลดหลาย GB)
 
 1. ดาวน์โหลด **Unity Hub** จาก https://unity.com/download แล้วติดตั้ง
-2. เปิด Unity Hub แล้ว **Sign in** ด้วย Unity ID ของคุณ (ถ้ายังไม่มี ให้สมัครในหน้านี้)
-3. คลิกไอคอนรูปเฟือง (Settings / Preferences) ที่มุมซ้ายล่างหรือบนของ Hub -> เมนู **Licenses**
-4. กดปุ่ม **Add** -> เลือก **Get a free personal license** -> ติ๊กยอมรับเงื่อนไข -> **Done**
-   - ต้องกดผ่านขั้นตอนนี้ให้ครบ แม้ใน Hub จะเห็นว่ามี license อยู่แล้ว เพราะไฟล์ license จะถูกสร้างตอนกด Add
-
-## ขั้นตอนที่ 2: หาไฟล์ `Unity_lic.ulf`
-
-ไฟล์อยู่ตามตำแหน่งนี้ (โฟลเดอร์เหล่านี้มักถูกซ่อน ต้องเปิด "แสดงไฟล์ที่ซ่อน"):
+2. เปิด Hub แล้ว **Sign in** ด้วย Unity ID (สมัครฟรีได้ที่ https://id.unity.com)
+3. ตรวจ license: คลิกไอคอนโปรไฟล์ (มุมบนขวา) -> **Manage licenses** หรือไอคอนเฟือง **Settings** -> **Licenses**
+   - ถ้าเห็น **Unity Personal** อยู่แล้ว แปลว่า Hub เปิดใช้งานให้แล้ว ไม่ต้องกดอะไรเพิ่ม
+   - ถ้าไม่เห็น ให้กด **Add license** -> **Get a free personal license** -> ยอมรับเงื่อนไข -> **Done**
+4. ติดตั้ง Editor: **Installs** -> **Install Editor** -> แท็บ **Archive** (หรือ "download archive") ->
+   เลือกเวอร์ชัน **6000.3.30f1** (ไม่ต้องเลือก module เสริม) -> Install
+5. สร้างโปรเจกต์ว่างด้วย editor นั้น (**Projects** -> **New project**) แล้วรอจน Editor เปิดขึ้นมาหนึ่งครั้ง
+   ตอนนี้ไฟล์ license จะถูกสร้าง จากนั้นปิด Editor ได้
+6. เปิดไฟล์ license ตามตำแหน่งนี้ (โฟลเดอร์มักถูกซ่อน ต้องเปิด "แสดงไฟล์ที่ซ่อน"):
 
 | ระบบ | ตำแหน่งไฟล์ |
 |---|---|
@@ -40,13 +65,8 @@
 | Mac | `/Library/Application Support/Unity/Unity_lic.ulf` |
 | Linux | `~/.local/share/unity3d/Unity/Unity_lic.ulf` |
 
-**ถ้าหาไฟล์ไม่เจอ:**
-
-1. ใน Unity Hub ไปที่ **Installs** -> **Install Editor** -> แท็บ **Archive** / "download archive" แล้วติดตั้ง
-   Unity เวอร์ชัน **6000.3.30f1** (ไม่ต้องเลือก module เสริมก็ได้ เพื่อประหยัดพื้นที่)
-2. เปิดโปรเจกต์ใดก็ได้ด้วย editor นั้นหนึ่งครั้ง (สร้างโปรเจกต์ว่างก็ได้) แล้วกลับไปดูไฟล์อีกครั้ง
-3. ยังไม่เจอ: แจ้ง AI/ผู้ประสานงานพร้อมข้อความที่ Hub แสดง (ถ้าหน้าจอ Hub ไม่มีตัวเลือก Personal license
-   ให้บอกมา จะหาวิธีอื่นให้)
+   ถ้ายังไม่เจอไฟล์: ตรวจว่า Sign in อยู่และ Editor เปิดสำเร็จจริง (ไม่ขึ้นหน้าให้ activate) แล้วลองเปิด Editor อีกครั้ง
+   ยังไม่เจออีก: แจ้ง AI/ผู้ประสานงานพร้อมภาพหน้าจอ Hub
 
 ## ขั้นตอนที่ 3: ใส่ค่าลับ (Secrets) ใน GitHub
 
@@ -56,7 +76,7 @@
 
 | Name | Value |
 |---|---|
-| `UNITY_LICENSE` | เปิดไฟล์ `Unity_lic.ulf` ด้วย Notepad/TextEdit -> เลือกทั้งหมด (Ctrl+A) -> คัดลอก -> วางทั้งก้อน (รวมบรรทัด `<?xml ...` ทั้งหมด) |
+| `UNITY_LICENSE` | เปิดไฟล์ `.ulf` (จากทาง A หรือ `Unity_lic.ulf` จากทาง B) ด้วย Notepad/TextEdit -> เลือกทั้งหมด (Ctrl+A) -> คัดลอก -> วางทั้งก้อน (รวมบรรทัด `<?xml ...` ทั้งหมด) |
 | `UNITY_EMAIL` | อีเมลที่ใช้ล็อกอิน Unity ID |
 | `UNITY_PASSWORD` | รหัสผ่านของ Unity ID |
 
@@ -69,7 +89,7 @@
 
 ## ขั้นตอนที่ 4: ออกจากระบบ Unity Hub (สำคัญ)
 
-หลังคัดลอกไฟล์ `.ulf` แล้ว ให้ **Sign out จาก Unity Hub บนคอมของคุณ**
+(เฉพาะทาง B หรือถ้าเคย Sign in Unity Hub ไว้) หลังคัดลอกไฟล์ `.ulf` แล้ว ให้ **Sign out จาก Unity Hub บนคอมของคุณ**
 เพราะ Unity Personal ปัจจุบันจำกัดจำนวน seat ต่อองค์กร ถ้า Hub ยังค้าง seat อยู่ CI อาจ activate ไม่ได้
 (Hub 3.7+ ไม่มีปุ่ม Return license ของ Personal การ Sign out คือการคืน license)
 
@@ -91,8 +111,8 @@
 2. ส่งไฟล์ `.apk` เข้ามือถือ (สาย USB, Google Drive, LINE Keep ฯลฯ) แล้วแตะเพื่อติดตั้ง
 3. ถ้าระบบถามให้อนุญาต: เปิด **ติดตั้งแอปจากแหล่งที่ไม่รู้จัก (Install unknown apps)** ให้แอปที่ใช้เปิดไฟล์นั้น
 4. ถ้า Google Play Protect เตือนว่าไม่รู้จักแอป: กด **ติดตั้งต่อไป (Install anyway)** (เป็น debug build ที่เราสร้างเอง)
-5. ทดสอบ: เปิดเกมควรเห็นพื้นหญ้า 10x12 ช่อง ลูกบาศก์สีทองหมุน และข้อความ "Iron Perimeter" ด้านบน
-   ลองหมุนจอ (portrait/landscape) ตัวเลขขนาดจอควรเปลี่ยน
+5. ทดสอบ: เปิดเกมควรเห็นแผนที่หญ้า 10x12 ช่อง แถบทอง/ชีวิตด้านบน และปุ่มสร้างป้อมด้านล่าง
+   ลองหมุนจอ (portrait/landscape) แถบปุ่มควรย้ายไปอยู่ด้านขวา
 6. ส่งข้อมูลกลับมา: รุ่นมือถือ, เวอร์ชัน Android, RAM, และภาพหน้าจอ
 
 ---

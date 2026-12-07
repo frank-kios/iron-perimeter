@@ -49,3 +49,10 @@ If the user is willing to store the license file as a Cursor cloud-agent secret,
 `~/.local/share/unity3d/Unity/Unity_lic.ulf` and run the commands in AGENTS.md locally. Untested (no license available during M0).
 GameCI documents that a `.ulf` is not tied to an OS, but Unity may still bind it to a machine and Personal seats are
 limited, so using the same license from CI and the VM may need seat juggling.
+
+## Licence routes (checked against current docs)
+
+- GameCI v4 docs only describe the Hub route (`Unity_lic.ulf` from a local activation). Their `unity-request-activation-file` action is marked "no longer maintained".
+- Unity's manual-activation docs state it "doesn't support ... Unity Personal"; Personal is activated by signing in to the Hub (Hub 3.7+ does it automatically, so there may be no "Add" button) and the `.ulf` only appears after an Editor has run once on that machine.
+- `.github/workflows/request-activation-file.yml` (manual dispatch) generates the `.alf` inside the CI editor image and uploads it as an artifact. Verified on GitHub Actions: it produces a valid `.alf`. Whether license.unity3d.com/manual still issues a Personal `.ulf` for it is unverified (needs the owner's login); `docs/SETUP_TH.md` therefore offers it as route A with route B (Hub + Editor) as the sure fallback.
+
