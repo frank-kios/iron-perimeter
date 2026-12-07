@@ -28,6 +28,7 @@ Assets/Game/
   Scenes/ Settings/ Data/ Art/ Audio/ Prefabs/ Resources/
 tools/
   gen_meta.py              creates missing .meta files (deterministic GUIDs)
+  gen-data/                writes the ScriptableObject .asset files from Core defaults (`dotnet run --project tools/gen-data`; `check` in CI)
   check_unity_version.py   version pin consistency
   dotnet-tests/Core.Tests  license-free NUnit runner for Core logic
   compile-check/           license-free compile of all Unity C# against a downloaded editor's DLLs
@@ -90,6 +91,7 @@ Always available (no Unity license, runs in seconds):
 
 ```bash
 python3 tools/gen_meta.py --check                 # every Assets file has a .meta
+dotnet run --project tools/gen-data check          # data assets match Core defaults (drop `check` to regenerate)
 python3 tools/check_unity_version.py              # version pin consistent
 dotnet test tools/dotnet-tests/Core.Tests         # Core logic + pure tests (needs .NET SDK 8)
 ```

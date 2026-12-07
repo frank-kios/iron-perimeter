@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Generates the ScriptableObject asset files (towers, enemies, level, catalog) from the reference numbers in
+    IronPerimeter.Core (BalanceData.CreateDefault and LevelDef.CreateOutpostAlpha), so C# stays the single source of truth.
+    Run "dotnet run" on this project to (re)write the assets, or pass the argument "check" to fail when committed assets are stale (CI).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../Assets/Game/Scripts/Core/**/*.cs" Link="Core/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -425,7 +425,7 @@ namespace IronPerimeter.Core
                 DamageType = stats.DamageType,
                 Splash = stats.SplashRadius,
             });
-            Emit(BattleEventType.ShellLaunched, tower.Id, 0, tower.Cell.X, tower.Cell.Y, ix, iy);
+            Emit(BattleEventType.ShellLaunched, tower.Id, (int)(flight * 1000f), tower.Cell.X, tower.Cell.Y, ix, iy);
             Emit(BattleEventType.TowerFired, tower.Id, target.Id, tower.Cell.X, tower.Cell.Y, ix, iy);
         }
 

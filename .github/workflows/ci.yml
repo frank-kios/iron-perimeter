@@ -40,6 +40,9 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      - name: Check ScriptableObject data assets match Core defaults
+        run: dotnet run --project tools/gen-data check
+
       - name: Run Core tests
         run: dotnet test tools/dotnet-tests/Core.Tests --logger "trx;LogFileName=core-tests.trx" --results-directory TestResults
 

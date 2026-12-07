@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5cc1c98321f9bb79c3b394ba13f54c6b, type: 3}
+  m_Name: GameCatalog
+  m_EditorClassIdentifier: 
+  sellRefundRate: 0.7
+  towers:
+  - {fileID: 11400000, guid: 2f26b72b92b1a20d11dd27a640f40fd2, type: 2}
+  - {fileID: 11400000, guid: d2c52d7de9e3078f26ec39237b3cd744, type: 2}
+  - {fileID: 11400000, guid: b1d65d2204f3044993a78671056be83f, type: 2}
+  - {fileID: 11400000, guid: 0bcdb8894b9599f5f24a5c7f4e6bc22f, type: 2}
+  enemies:
+  - {fileID: 11400000, guid: f420afb958e6c43fc97840560b5b75f3, type: 2}
+  - {fileID: 11400000, guid: 31e8a328e0c0d6ab0b7fbab6d24e2235, type: 2}
+  - {fileID: 11400000, guid: a2be2411230cb89901e88315bdab906b, type: 2}
+  levels:
+  - {fileID: 11400000, guid: 7171d88c33feeee5a4d6128b359b0a72, type: 2}

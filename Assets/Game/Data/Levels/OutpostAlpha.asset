@@ -1,0 +1,113 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52afb5b9820addae07148be84965c587, type: 3}
+  m_Name: OutpostAlpha
+  m_EditorClassIdentifier: 
+  levelName: Outpost Alpha
+  rows:
+  - '....S.....'
+  - '.##....##.'
+  - '.##.##.##.'
+  - '....##....'
+  - '..#....#..'
+  - '..........'
+  - '..........'
+  - '..#....#..'
+  - '....##....'
+  - '.##.##.##.'
+  - '.##....##.'
+  - '....B.....'
+  startGold: 200
+  startLives: 20
+  interWaveDelay: 18
+  waves:
+  - clearBonus: 15
+    groups:
+    - kind: 0
+      count: 8
+      interval: 1
+      delay: 0
+      spawnIndex: 0
+  - clearBonus: 20
+    groups:
+    - kind: 0
+      count: 12
+      interval: 0.8
+      delay: 0
+      spawnIndex: 0
+  - clearBonus: 25
+    groups:
+    - kind: 0
+      count: 8
+      interval: 0.9
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 4
+      interval: 0.7
+      delay: 4
+      spawnIndex: 0
+  - clearBonus: 30
+    groups:
+    - kind: 1
+      count: 10
+      interval: 0.6
+      delay: 0
+      spawnIndex: 0
+  - clearBonus: 40
+    groups:
+    - kind: 2
+      count: 2
+      interval: 3
+      delay: 0
+      spawnIndex: 0
+    - kind: 0
+      count: 10
+      interval: 0.7
+      delay: 2
+      spawnIndex: 0
+  - clearBonus: 45
+    groups:
+    - kind: 0
+      count: 16
+      interval: 0.55
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 6
+      interval: 0.6
+      delay: 5
+      spawnIndex: 0
+  - clearBonus: 60
+    groups:
+    - kind: 2
+      count: 4
+      interval: 2.5
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 8
+      interval: 0.6
+      delay: 3
+      spawnIndex: 0
+  - clearBonus: 0
+    groups:
+    - kind: 2
+      count: 6
+      interval: 2.2
+      delay: 0
+      spawnIndex: 0
+    - kind: 0
+      count: 20
+      interval: 0.5
+      delay: 3
+      spawnIndex: 0

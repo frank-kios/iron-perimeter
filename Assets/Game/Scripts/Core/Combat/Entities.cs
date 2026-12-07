@@ -52,7 +52,12 @@ namespace IronPerimeter.Core
         Lost,
     }
 
-    /// <summary>Plain-data notification for views/VFX/audio. Field meaning depends on <see cref="Type"/>.</summary>
+    /// <summary>
+    /// Plain-data notification for views/VFX/audio. Field meaning depends on <see cref="Type"/>:
+    /// ShellLaunched: Id = tower id, Other = flight time in ms, (X,Y) = muzzle cell, (X2,Y2) = impact point.
+    /// TowerFired: Id = tower id, Other = target enemy id, (X,Y) = tower cell, (X2,Y2) = target position.
+    /// EnemyKilled: Other = reward. EnemyLeaked: Other = lives lost. WaveStarted: Id = wave index, Other = early-call bonus.
+    /// </summary>
     public struct BattleEvent
     {
         public BattleEventType Type;

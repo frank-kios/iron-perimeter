@@ -1,4 +1,5 @@
 using System.Collections;
+using IronPerimeter.Core;
 using IronPerimeter.Gameplay;
 using NUnit.Framework;
 using UnityEngine;
@@ -9,17 +10,54 @@ namespace IronPerimeter.Tests
 {
     public class BootSceneSmokeTests
     {
-        [UnityTest]
-        public IEnumerator BootSceneBuildsPlaceholderWorld()
+        private static IEnumerator LoadBoot()
         {
             yield return SceneManager.LoadSceneAsync("Boot", LoadSceneMode.Single);
             yield return null;
             yield return null;
+        }
 
-            Assert.IsNotNull(Object.FindFirstObjectByType<Bootstrap>());
-            Assert.IsNotNull(GameObject.Find("PlaceholderGrid"));
-            Assert.AreEqual(120, GameObject.Find("PlaceholderGrid").transform.childCount);
+        [UnityTest]
+        public IEnumerator BootSceneStartsBattleWithMap()
+        {
+            yield return LoadBoot();
+
+            var bootstrap = Object.FindFirstObjectByType<Bootstrap>();
+            Assert.IsNotNull(bootstrap);
+            Assert.IsNotNull(bootstrap.Game);
+            Assert.IsNotNull(bootstrap.Game.Battle);
+            Assert.AreEqual(10, bootstrap.Game.Space.Width);
+            Assert.AreEqual(12, bootstrap.Game.Space.Height);
+            Assert.IsNotNull(GameObject.Find("Map"));
             Assert.IsNotNull(Camera.main);
+        }
+
+        [UnityTest]
+        public IEnumerator AutopilotBuildsTowersAndKillsEnemies()
+        {
+            yield return LoadBoot();
+
+            var game = Object.FindFirstObjectByType<Bootstrap>().Game;
+            game.AutopilotEnabled = true;
+            Application.targetFrameRate = 1000;
+
+            var deadline = Time.realtimeSinceStartup + 90f;
+            var sawEnemyView = false;
+            while (Time.realtimeSinceStartup < deadline && game.Battle.Phase == BattlePhase.Playing)
+            {
+                sawEnemyView |= game.BattleView.ActiveEnemyViews > 0;
+                if (game.Battle.Kills >= 5 && sawEnemyView)
+                {
+                    break;
+                }
+
+                yield return null;
+            }
+
+            Assert.Greater(game.Battle.Towers.Count, 0, "autopilot should build towers");
+            Assert.AreEqual(game.Battle.Towers.Count, game.BattleView.ActiveTowerViews);
+            Assert.GreaterOrEqual(game.Battle.Kills, 5, "towers should kill enemies");
+            Assert.IsTrue(sawEnemyView, "enemy views should be spawned");
         }
     }
 }
