@@ -15,22 +15,24 @@ with Unity 6000.3.30f1 (Unity 6.3 LTS, latest LTS at the time; revision 2fdaaa45
 | Headless Android build on the VM | NOT VERIFIED (blocked by license) | Android module `.pkg` + OpenJDK were downloaded and the payload verified extractable; build needs a license. |
 | **Pure C# logic tests without Unity** | **WORKS** | `dotnet test tools/dotnet-tests/Core.Tests` compiles the same `Assets/Game/Scripts/Core` sources and runs NUnit tests. Runs in CI with no secrets. |
 | **Unity C# compile check without a license** | **WORKS (partial)** | `tools/compile-check` compiles all `Assets/Game` scripts (runtime, editor, tests) plus uGUI and the test-framework runner against the editor's real `UnityEngine*.dll`/`UnityEditor*.dll`. Verified it fails on a deliberately wrong API call. Does not catch asmdef reference errors or YAML/asset problems. |
-| GitHub Actions workflow (GameCI) | WRITTEN, NOT RUN | `.github/workflows/ci.yml`. `core-tests` runs without secrets. `unity-tests` and `android-build` run only when `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD` secrets exist (otherwise a notice is shown and they are skipped). |
+| GitHub Actions workflow (GameCI) | CORE JOB RUNS; UNITY JOBS SKIPPED WITHOUT LICENSE | `.github/workflows/ci.yml`. `core-tests` runs without secrets. `unity-tests` and `android-build` run only when `UNITY_LICENSE`, `UNITY_EMAIL`, `UNITY_PASSWORD` secrets exist (otherwise a notice is shown and they are skipped). |
 
 ## Verdict
 
-Unity **can** work for an AI-only workflow, but only after **one manual, one-time user step**: producing a Personal
-license file (`Unity_lic.ulf`) with Unity Hub on any computer and storing it as GitHub secrets (instructions in Thai:
-`docs/SETUP_TH.md`). That is the only hard blocker; it does not prevent writing code. Until then:
+Unity Personal cannot be licensed for CI (Unity's manual activation does not support Personal and no `.ulf` could be obtained;
+see the licence note at the end). Decision: **the owner builds locally on Windows** (Unity 6000.3.30f1 + Android module) with
+`tools/build-android.bat` (guide in Thai: `docs/SETUP_TH.md`). CI stays license-free:
 
 - All pure game logic (grid, pathfinding, validation, waves, economy) is developed and tested license-free with `dotnet test`.
-- Unity-facing code is compile-checked license-free; scene/asset/settings YAML and Android build are unverified until the first licensed CI run.
-- Therefore the first CI run with the license is expected to need a fix-up round (settings files and `Boot.unity` were
-  derived from Unity's own URP template and hand-patched, not produced by the editor).
+- Unity-facing code is compile-checked license-free against the real editor DLLs (`tools/compile-check`).
+- Scene/asset/settings YAML and the Android build are unverified until the owner's first local import. Expect a fix-up round
+  (settings files and `Boot.unity` were derived from Unity's own URP template and hand-patched, not produced by the editor).
+  The helper writes `Builds/logs/latest-summary.txt` so the owner can paste the first errors back.
+- The Unity CI jobs (`unity-tests`, `android-build`) stay in `ci.yml` but are skipped (green) unless a valid `.ulf` is in `UNITY_LICENSE`.
 
-## Known risks / things to watch on the first licensed run
+## Known risks / things to watch on the first real Unity run
 
-1. **GameCI image tag.** Unity 6000.3.30f1 only has `unityci/editor:ubuntu-6000.3.30f1-{base,android}-4` images (Ubuntu 24.04), while
+1. **GameCI image tag (only matters if CI is ever licensed).** Unity 6000.3.30f1 only has `unityci/editor:ubuntu-6000.3.30f1-{base,android}-4` images (Ubuntu 24.04), while
    `unity-builder@v4`/`unity-test-runner@v4` default to `-3`; the workflow sets `containerRegistryImageVersion: 4`. If the action
    scripts misbehave on the 24.04 image, pin Unity to 6000.3.28f1 (has `-3` images) and set `GAMECI_IMAGE_VERSION: "3"`.
    `unity-builder@v6` exists (CLI-based rewrite) but is brand new and its docs still describe v4; we use v4 until proven needed.
@@ -45,15 +47,13 @@ license file (`Unity_lic.ulf`) with Unity Hub on any computer and storing it as 
 
 ## Optional: let agents run Unity on the cloud VM too
 
-If the user is willing to store the license file as a Cursor cloud-agent secret, an agent can place it at
+If a usable license file ever exists and the user stores it as a Cursor cloud-agent secret, an agent can place it at
 `~/.local/share/unity3d/Unity/Unity_lic.ulf` and run the commands in AGENTS.md locally. Untested (no license available during M0).
 GameCI documents that a `.ulf` is not tied to an OS, but Unity may still bind it to a machine and Personal seats are
 limited, so using the same license from CI and the VM may need seat juggling.
 
-## Licence routes (checked against current docs)
+## Licence note (checked against current docs)
 
-- GameCI v4 docs only describe the Hub route (`Unity_lic.ulf` from a local activation). Their `unity-request-activation-file` action is marked "no longer maintained".
-- Unity's manual-activation docs state it "doesn't support ... Unity Personal"; Personal is activated by signing in to the Hub (Hub 3.7+ does it automatically, so there may be no "Add" button) and the `.ulf` only appears after an Editor has run once on that machine.
-- `.github/workflows/request-activation-file.yml` (manual dispatch) generates the `.alf` inside the CI editor image and uploads it as an artifact. Verified on GitHub Actions: it produces a valid `.alf`. Whether license.unity3d.com/manual still issues a Personal `.ulf` for it is unverified (needs the owner's login); `docs/SETUP_TH.md` therefore offers it as route A with route B (Hub + Editor) as the sure fallback.
-
-
+- Unity's manual-activation docs state it "doesn't support ... Unity Personal"; Personal is activated by signing in to the Hub (Hub 3.7+ does it automatically) and the `.ulf` only appears after an Editor has run once on that machine. In practice the owner could not get a `.ulf` that CI accepted (a 28-byte non-XML secret, then a pasted `.alf`).
+- GameCI v4 needs a real `.ulf` in `UNITY_LICENSE` plus `UNITY_EMAIL` and `UNITY_PASSWORD`. `ci.yml` checks the shape of the secret in `unity-license-check` and skips the Unity jobs with a notice when it is absent or not a `.ulf`.
+- The earlier `request-activation-file.yml` workflow was removed (its route does not work for Personal). An optional appendix in `docs/SETUP_TH.md` keeps the CI secret steps for anyone with a licence that does issue a `.ulf`.

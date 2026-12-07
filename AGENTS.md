@@ -35,7 +35,8 @@ tools/
   compile-check/           license-free compile of all Unity C# against a downloaded editor's DLLs
   setup-unity-editor.sh    download/extract the pinned editor on a Linux VM
 docs/                      SETUP_TH.md (user instructions, Thai), PIPELINE.md (what works / blocked)
-.github/workflows/ci.yml   core tests (always) + Unity tests + Android debug APK (need license secrets)
+.github/workflows/ci.yml   core tests (always) + Unity tests + Android APK (skipped unless a valid .ulf secret exists)
+  build-android.bat/.ps1    Windows one-click helper: import + EditMode tests + debug APK, logs in Builds/logs
 ```
 
 New asmdefs only when a folder needs its own dependency boundary. Core must never reference UnityEngine.
@@ -105,9 +106,11 @@ UNITY_EDITOR_DIR=$HOME/unity/editor/Editor dotnet build tools/compile-check
 ```
 
 This catches API/typing errors in Gameplay/Editor/Tests code. It does NOT catch asmdef reference mistakes or
-asset/YAML problems; CI with a licensed Unity is the source of truth.
+asset/YAML problems; a real editor import (the owner runs `tools/build-android.bat`) is the source of truth.
 
-Needs a Unity license (CI after the user adds secrets, or a local licensed editor):
+Needs a licensed editor (the owner's Windows PC; CI cannot be licensed for Unity Personal). The owner runs
+`tools\build-android.bat`, which does all three steps below and writes `Builds/logs/latest-summary.txt`; the same build is available
+in the editor as menu `Iron Perimeter > Build Android Debug APK`. Raw commands:
 
 ```bash
 # EditMode / PlayMode tests

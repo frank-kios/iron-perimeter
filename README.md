@@ -12,7 +12,7 @@ Build towers and walls to shape the enemy path (maze building) and clear stage-b
 M0 pipeline spike (scaffold, license-free test harness, CI) and M1 playable prototype (one map, three towers, three enemies,
 maze-building with path-block validation, waves, economy, touch UI in portrait and landscape).
 See [docs/PIPELINE.md](docs/PIPELINE.md) for what works and what is blocked, and
-[docs/SETUP_TH.md](docs/SETUP_TH.md) (Thai) for the one-time manual steps the owner must do.
+[docs/SETUP_TH.md](docs/SETUP_TH.md) (Thai) for the local Windows build guide (`tools/build-android.bat` produces the debug APK).
 
 ## Quick checks (no Unity license needed)
 
