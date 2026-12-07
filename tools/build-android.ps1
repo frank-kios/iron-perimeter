@@ -122,7 +122,7 @@ function Invoke-UnityStep([string]$name, [string]$logName, [string[]]$arguments,
     Write-Host ""
     Write-Host ("=== " + $name + " ===") -ForegroundColor Cyan
     Write-Host ("log: " + $logFile)
-    $argList = @("-batchmode", "-nographics", "-projectPath", ('"' + $projectRoot + '"'), "-logFile", ('"' + $logFile + '"')) + $arguments
+    $argList = @("-batchmode", "-nographics", "-buildTarget", "Android", "-projectPath", ('"' + $projectRoot + '"'), "-logFile", ('"' + $logFile + '"')) + $arguments
     $started = Get-Date
     $process = Start-Process -FilePath $script:unity -ArgumentList $argList -PassThru -Wait -NoNewWindow
     $seconds = [int]((Get-Date) - $started).TotalSeconds
