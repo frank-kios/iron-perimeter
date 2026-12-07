@@ -10,6 +10,8 @@ namespace IronPerimeter.Core
         EnemyInCell,
         BlocksPath,
         TrapsEnemy,
+        NotEnoughGold,
+        GameOver,
     }
 
     /// <summary>
