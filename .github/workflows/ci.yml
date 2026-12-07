@@ -71,6 +71,16 @@ jobs:
         run: |
           if [ -n "$UNITY_LICENSE" ] && [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
             echo "has_license=true" >> "$GITHUB_OUTPUT"
+            # Shape-only diagnostics (never prints secret content) to catch copy/paste mistakes early.
+            python3 - <<'PY'
+          import os
+          data = os.environ["UNITY_LICENSE"].encode("utf-8")
+          print("UNITY_LICENSE bytes:", len(data), "lines:", data.count(b"\n") + 1)
+          print("starts with BOM:", data.startswith(b"\xef\xbb\xbf"), "| starts with '<':", data.lstrip(b"\xef\xbb\xbf").startswith(b"<"))
+          print("contains <?xml:", b"<?xml" in data, "| contains <root:", b"<root" in data, "| contains <License:", b"<License" in data)
+          print("contains Signature:", b"Signature" in data, "| contains DeveloperData:", b"DeveloperData" in data, "| contains SystemInfo:", b"SystemInfo" in data)
+          print("has CR:", b"\r" in data, "| has quotes at start/end:", data[:1] in (b'"', b"'"))
+          PY
           else
             echo "has_license=false" >> "$GITHUB_OUTPUT"
             echo "::notice title=Unity jobs skipped::UNITY_LICENSE / UNITY_EMAIL / UNITY_PASSWORD secrets are not set. Follow docs/SETUP_TH.md."
