@@ -1,0 +1,19 @@
+{
+    "name": "IronPerimeter.Editor",
+    "rootNamespace": "IronPerimeter.EditorTools",
+    "references": [
+        "IronPerimeter.Core",
+        "IronPerimeter.Gameplay"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

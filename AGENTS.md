@@ -1,0 +1,128 @@
+# AGENTS.md - rules for AI agents working on Iron Perimeter
+
+Iron Perimeter: portrait-first (landscape supported) 3D mobile tower defense, modern-military theme,
+stage-based campaign, player-built maze (towers and walls shape the enemy path). Android only for now.
+Solo developer, zero budget, AI agents write everything. Product plan lives outside this repo (Thai);
+the architecture and gameplay rules below are the engineering summary.
+
+## Engine and versions (do not change without a PR that says why)
+
+- Unity **6000.3.30f1** (Unity 6.3 LTS), pinned in `ProjectSettings/ProjectVersion.txt`
+  (CI checks that this file and this paragraph agree: `tools/check_unity_version.py`).
+- Render pipeline: URP 17.3.0, mobile quality level only (`Assets/Game/Settings/Mobile_RPAsset.asset`).
+- Scripting: C# 9 (Unity 6 default), IL2CPP + ARM64 for Android, min API 26.
+- Input: legacy Input Manager (`ProjectSettings` -> `activeInputHandler: 0`). The Input System package is
+  NOT installed. UI is uGUI built from code (legacy `UnityEngine.UI.Text`, font
+  `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")`). No TextMeshPro (needs imported resources).
+- Orientation: AutoRotation with portrait + both landscapes allowed, set in `Bootstrap.ApplyOrientationPolicy`.
+
+## Repository layout
+
+```
+Assets/Game/
+  Scripts/Core/       IronPerimeter.Core      PURE C# (noEngineReferences). Grid, pathfinding, validation, waves, economy.
+  Scripts/Gameplay/   IronPerimeter.Gameplay  MonoBehaviours, pooling, towers/enemies views, camera, input.
+  Scripts/Editor/     IronPerimeter.Editor    Editor-only tools (build script). Editor platform only.
+  Tests/EditMode/     IronPerimeter.Tests.EditMode   Editor tests. Pure-logic tests go in Tests/EditMode/Core/.
+  Tests/PlayMode/     IronPerimeter.Tests.PlayMode   Scene smoke tests.
+  Scenes/ Settings/ Data/ Art/ Audio/ Prefabs/ Resources/
+tools/
+  gen_meta.py              creates missing .meta files (deterministic GUIDs)
+  check_unity_version.py   version pin consistency
+  dotnet-tests/Core.Tests  license-free NUnit runner for Core logic
+  compile-check/           license-free compile of all Unity C# against a downloaded editor's DLLs
+  setup-unity-editor.sh    download/extract the pinned editor on a Linux VM
+docs/                      SETUP_TH.md (user instructions, Thai), PIPELINE.md (what works / blocked)
+.github/workflows/ci.yml   core tests (always) + Unity tests + Android debug APK (need license secrets)
+```
+
+New asmdefs only when a folder needs its own dependency boundary. Core must never reference UnityEngine.
+Dependency direction: Gameplay -> Core. Never Core -> Gameplay. Tests -> anything.
+
+## Architecture rules (from the plan, adapted to Unity)
+
+- **Logic in Core, views in Gameplay.** Grid state, flow field (BFS from base, 4-directional), path-blocking
+  validation, wave state machine, economy are plain C# classes/structs with EditMode tests.
+  MonoBehaviours only read Core state and render it.
+- **Path-blocking validation** is a pure function: simulate the new blocked cell; BFS from base must reach every
+  spawn and every cell currently occupied by a ground enemy. Reject otherwise with a reason enum.
+- **Data-driven**: tower/enemy/wave/level stats in ScriptableObjects (Gameplay/Data assembly when added) that
+  convert to plain Core structs. No stats hard-coded in MonoBehaviours.
+- **Object pooling** for enemies, projectiles, VFX, damage numbers. No `Instantiate`/`Destroy` during a wave.
+- **Centralised updates**: one manager iterates all enemies/towers; no `Update()` per enemy.
+- **No per-frame allocations** in hot paths: no LINQ, no `new` collections, no string building, no boxing,
+  no `foreach` over `List<T>` of interfaces. Cache `Camera.main`, `Transform`, `WaitForSeconds`.
+- **Performance budget (Android mid-range)**: 30 fps baseline, <= 200 draw calls, <= 150k tris, <= 100 enemies,
+  textures <= 1024 px, APK <= 80 MB. Share materials (SRP Batcher); never `renderer.material` (clones) - use `sharedMaterial`.
+- **Art**: placeholder/procedural low-poly, flat colors. Every third-party file must be listed in
+  `ASSET_LICENSES.md` (source URL, license, date) in the same PR. No unlicensed or unclear assets.
+- **Touch UX**: targets >= 48 dp, ghost offset above the finger, UI vs world input separated, respect
+  `Screen.safeArea`, adapt layout when `Screen.width/height` change (portrait: map top + build bar bottom;
+  landscape: build bar on the right).
+
+## Unity API pitfalls for agents (read before writing C#)
+
+1. **`.meta` files are mandatory.** After adding/moving files under `Assets/`, run `python3 tools/gen_meta.py`
+   and commit the `.meta` files. A missing meta = random GUID per checkout = broken scene/prefab references.
+   Never delete a `.meta` for a file that still exists; move file and `.meta` together.
+2. **`Shader.Find` is stripped from player builds** unless the shader is referenced by an asset or listed in
+   Always Included Shaders. Reference shaders/materials through serialized fields (see `Bootstrap.litShader`).
+3. **Never use `?.`, `??`, `is null` on `UnityEngine.Object`** - Unity's fake-null is only handled by `==`/`!=`/implicit bool.
+4. **Obsolete in Unity 6**: `FindObjectOfType` -> `FindFirstObjectByType`; `FindObjectsOfType` ->
+   `FindObjectsByType(FindObjectsSortMode.None)`; `Rigidbody.velocity` -> `linearVelocity`; `Font "Arial.ttf"` -> `LegacyRuntime.ttf`.
+5. `GameObject.CreatePrimitive` materials are not reliable in URP player builds; assign your own material
+   (created from a serialized shader). Destroy the primitive's collider if not needed.
+6. `[SerializeField]` private fields; renaming needs `[FormerlySerializedAs]` or data is lost.
+7. Do not hand-edit `.unity`/`.prefab` YAML unless unavoidable; if you must, keep fileIDs unique and keep
+   `SceneRoots` in sync. Prefer building objects from code or creating scenes/prefabs with Editor scripts.
+8. `Time.timeScale` affects `Time.deltaTime` and `WaitForSeconds`; speed buttons (1x/2x/3x) rely on it. Use
+   `Time.unscaledDeltaTime` for UI animation.
+9. `Screen.orientation`/`Screen.width` change a frame after rotation; recompute layout when the size changes
+   (poll in `Update`, compare with last size).
+10. Editor-only code (`UnityEditor`) must live in the Editor asmdef or inside `#if UNITY_EDITOR`; otherwise the Android build fails.
+11. `Application.targetFrameRate` is ignored if `QualitySettings.vSyncCount > 0` (it is 0 here).
+12. Test assemblies need `UNITY_INCLUDE_TESTS` constraint and `nunit.framework.dll` precompiled reference (already set).
+13. Unity C# is C# 9: no file-scoped namespaces, no `required`, no collection expressions, no raw string literals.
+
+## How to build and test
+
+Always available (no Unity license, runs in seconds):
+
+```bash
+python3 tools/gen_meta.py --check                 # every Assets file has a .meta
+python3 tools/check_unity_version.py              # version pin consistent
+dotnet test tools/dotnet-tests/Core.Tests         # Core logic + pure tests (needs .NET SDK 8)
+```
+
+Compile all Unity C# without a license (needs the editor binaries downloaded once, ~4.5 GB):
+
+```bash
+tools/setup-unity-editor.sh                       # downloads/extracts to ~/unity/editor
+UNITY_EDITOR_DIR=$HOME/unity/editor/Editor dotnet build tools/compile-check
+```
+
+This catches API/typing errors in Gameplay/Editor/Tests code. It does NOT catch asmdef reference mistakes or
+asset/YAML problems; CI with a licensed Unity is the source of truth.
+
+Needs a Unity license (CI after the user adds secrets, or a local licensed editor):
+
+```bash
+# EditMode / PlayMode tests
+Unity -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testResults TestResults/editmode.xml
+Unity -batchmode -projectPath . -runTests -testPlatform PlayMode -testResults TestResults/playmode.xml
+# Debug APK (IL2CPP, ARM64)
+Unity -batchmode -nographics -quit -projectPath . -executeMethod IronPerimeter.EditorTools.BuildScript.BuildAndroidDebug -buildOutput Builds/Android/IronPerimeter-debug.apk
+```
+
+On the cloud VM the editor starts but reports `No valid Unity Editor license found` until a license exists;
+see `docs/PIPELINE.md`. When Unity cannot run, rely on the license-free checks above and say so in the PR
+("Unity import/build NOT verified locally").
+
+## Workflow rules
+
+- Small PRs (one concern each): M0 pipeline, M1 core logic, M1 gameplay, M1 UI, ...
+- Branch names: `cursor/<topic>-<suffix>`; never push to `main` directly after bootstrap.
+- Every PR states what was verified (which of the commands above) and what was not.
+- Do not commit: `Library/`, `Temp/`, `Builds/`, `*.apk`, `*.aab`, keystores, `*.ulf`, `*.alf`, secrets.
+- Git LFS is intentionally off (see `.gitattributes`); keep binary assets small and procedural.
+- Update this file when you learn a new pitfall.

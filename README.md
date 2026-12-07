@@ -1,10 +1,27 @@
 # Iron Perimeter
 
 Portrait-first (landscape supported) 3D mobile tower defense with a modern-military theme.
-Build towers and walls to shape the enemy path (maze building), clear stage-based campaign levels.
+Build towers and walls to shape the enemy path (maze building) and clear stage-based campaign levels.
 
-- Engine: Unity 6 LTS (URP, C#)
-- Platform: Android only (for now)
-- Status: M0 pipeline spike
+- Engine: Unity 6.3 LTS (6000.3.30f1), URP mobile, C#
+- Platform: Android only (for now); min API 26, ARM64, IL2CPP
+- Built entirely by AI agents; the owner is a solo developer with zero budget
 
-Setup and build instructions are added in the M0 pull request.
+## Status
+
+M0 pipeline spike: Unity project scaffold, license-free test harness, CI workflow (GameCI).
+See [docs/PIPELINE.md](docs/PIPELINE.md) for what works and what is blocked, and
+[docs/SETUP_TH.md](docs/SETUP_TH.md) (Thai) for the one-time manual steps the owner must do.
+
+## Quick checks (no Unity license needed)
+
+```bash
+python3 tools/gen_meta.py --check
+python3 tools/check_unity_version.py
+dotnet test tools/dotnet-tests/Core.Tests
+```
+
+## For AI agents
+
+Read [AGENTS.md](AGENTS.md) first (Unity API pitfalls, architecture rules, how to build/test).
+Third-party assets must be listed in [ASSET_LICENSES.md](ASSET_LICENSES.md).

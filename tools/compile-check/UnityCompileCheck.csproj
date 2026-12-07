@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    License-free "does the Unity C# compile?" check.
+    Compiles every script under Assets/Game against the managed UnityEngine/UnityEditor module DLLs
+    that ship inside a downloaded Unity editor (no Unity license is needed to read those DLLs).
+
+    Limitations: all asmdefs are merged into one assembly (asmdef reference mistakes are NOT caught)
+    and only package source that we explicitly include (uGUI, test-framework runner) is available.
+    The real Unity compile in CI / local Unity remains the source of truth.
+
+    Run:  UNITY_EDITOR_DIR=$HOME/unity/editor/Editor dotnet build tools/compile-check
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS0649;CS0169;CS0108;CS0618;CS0067;CS0414;CS8981;CS0219;CS0162;CS0672;CS0809;CS1591;CS0660;CS0661</NoWarn>
+    <DefineConstants>$(DefineConstants);UNITY_EDITOR;UNITY_INCLUDE_TESTS;UNITY_6000_0_OR_NEWER;UNITY_2022_3_OR_NEWER;UNITY_ANDROID;UNITY_TESTS_FRAMEWORK;UNITY_2021_2_OR_NEWER;UNITY_2020_1_OR_NEWER;UNITY_2019_3_OR_NEWER</DefineConstants>
+    <UnityEditorDir Condition="'$(UnityEditorDir)' == ''">$(UNITY_EDITOR_DIR)</UnityEditorDir>
+    <PackagesDir>$(UnityEditorDir)/Data/Resources/PackageManager/BuiltInPackages</PackagesDir>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- uGUI relies on InternalsVisibleTo("UnityEngine.UI") in the engine modules. -->
+    <AssemblyName>UnityEngine.UI</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../Assets/Game/**/*.cs" Exclude="../../Assets/Game/Tests/EditMode/Core/**/*.cs;../../Assets/Game/Tests/**/*.cs" />
+    <Compile Include="../../Assets/Game/Tests/**/*.cs" />
+    <Compile Include="$(PackagesDir)/com.unity.ugui/Runtime/UGUI/UI/**/*.cs;$(PackagesDir)/com.unity.ugui/Runtime/UGUI/EventSystem/**/*.cs;$(PackagesDir)/com.unity.ugui/Runtime/UGUI/Properties/**/*.cs" />
+    <Compile Include="IsExternalInit.cs" />
+    <Compile Include="$(PackagesDir)/com.unity.test-framework/UnityEngine.TestRunner/**/*.cs" Exclude="$(PackagesDir)/com.unity.test-framework/UnityEngine.TestRunner/**/AssemblyInfo.cs" />
+
+    <Reference Include="$(UnityEditorDir)/Data/Managed/UnityEngine/*.dll" Private="false" />
+    <Reference Include="$(PackagesDir)/com.unity.ext.nunit/net40/unity-custom/nunit.framework.dll" Private="false" />
+  </ItemGroup>
+
+</Project>

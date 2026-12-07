@@ -145,10 +145,10 @@ crashlytics-build.properties
 *.alf
 /.unity-license/
 
-# dotnet test project (headless pure-C# tests) is tracked even though *.csproj is ignored above
-!/tools/dotnet-tests/**/*.csproj
-/tools/dotnet-tests/**/bin/
-/tools/dotnet-tests/**/obj/
+# headless tooling projects under tools/ are tracked even though *.csproj is ignored above
+!/tools/**/*.csproj
+/tools/**/bin/
+/tools/**/obj/
 TestResults/
 
 # OS / editor noise

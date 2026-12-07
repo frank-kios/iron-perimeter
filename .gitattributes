@@ -35,7 +35,7 @@
 *.dll  binary
 *.so   binary
 
-# Git LFS is intentionally NOT enabled yet (see docs/ASSET_PIPELINE.md / README):
+# Git LFS is intentionally NOT enabled yet (see AGENTS.md):
 # GitHub's free LFS quota (1 GB storage + 1 GB/month bandwidth) is consumed by every CI
 # checkout, and our art is procedural/small. When binary assets exceed ~50 MB total,
 # uncomment the lines below, run `git lfs migrate import --include=...`, and set

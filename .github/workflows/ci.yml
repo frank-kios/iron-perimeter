@@ -1,0 +1,161 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: write
+
+env:
+  # GameCI image revision. Unity 6000.3.30f1 only has -4 images (Ubuntu 24.04).
+  # If you pin an older editor that only has -3 images, change this to 3.
+  GAMECI_IMAGE_VERSION: "4"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Always runs. No Unity license needed: compiles the pure-C# Core sources and
+  # runs their NUnit tests with the plain .NET SDK, plus repo hygiene checks.
+  # ---------------------------------------------------------------------------
+  core-tests:
+    name: Core tests (dotnet, no license)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check every Assets file has a .meta
+        run: python3 tools/gen_meta.py --check
+
+      - name: Check Unity version pin is consistent
+        run: python3 tools/check_unity_version.py
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Run Core tests
+        run: dotnet test tools/dotnet-tests/Core.Tests --logger "trx;LogFileName=core-tests.trx" --results-directory TestResults
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: core-test-results
+          path: TestResults
+
+  # ---------------------------------------------------------------------------
+  # Decide whether Unity jobs can run. Secrets cannot be used in `if:` directly.
+  # Without UNITY_LICENSE (a one-time manual step, see docs/SETUP_TH.md) the
+  # Unity jobs are skipped instead of failing, so PRs stay reviewable.
+  # ---------------------------------------------------------------------------
+  unity-license-check:
+    name: Detect Unity license secret
+    runs-on: ubuntu-latest
+    outputs:
+      has_license: ${{ steps.check.outputs.has_license }}
+    steps:
+      - id: check
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -n "$UNITY_LICENSE" ] && [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
+            echo "has_license=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_license=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Unity jobs skipped::UNITY_LICENSE / UNITY_EMAIL / UNITY_PASSWORD secrets are not set. Follow docs/SETUP_TH.md."
+          fi
+
+  unity-tests:
+    name: Unity tests (${{ matrix.testMode }})
+    needs: [core-tests, unity-license-check]
+    if: needs.unity-license-check.outputs.has_license == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        testMode: [editmode, playmode]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache@v6
+        with:
+          path: Library
+          key: Library-tests-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-tests-
+
+      - uses: game-ci/unity-test-runner@v4
+        id: tests
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: auto
+          containerRegistryImageVersion: ${{ env.GAMECI_IMAGE_VERSION }}
+          testMode: ${{ matrix.testMode }}
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: Unity ${{ matrix.testMode }} results
+          coverageOptions: ""
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unity-${{ matrix.testMode }}-results
+          path: ${{ steps.tests.outputs.artifactsPath }}
+
+  android-build:
+    name: Android debug APK
+    needs: [core-tests, unity-license-check]
+    if: needs.unity-license-check.outputs.has_license == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      # The Android editor image is ~9 GB; make room on the hosted runner.
+      - uses: jlumbroso/free-disk-space@v2.0.0
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: true
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache@v6
+        with:
+          path: Library
+          key: Library-android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-android-
+
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: auto
+          containerRegistryImageVersion: ${{ env.GAMECI_IMAGE_VERSION }}
+          targetPlatform: Android
+          androidExportType: androidPackage
+          androidTargetSdkVersion: AndroidApiLevelAuto
+          androidVersionCode: ${{ github.run_number }}
+          buildName: IronPerimeter
+          versioning: None
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: IronPerimeter-android-debug-apk
+          path: build/Android/*.apk
+          if-no-files-found: error
+          retention-days: 14
