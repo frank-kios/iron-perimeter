@@ -73,13 +73,14 @@ jobs:
             echo "has_license=true" >> "$GITHUB_OUTPUT"
             # Shape-only diagnostics (never prints secret content) to catch copy/paste mistakes early.
             python3 - <<'PY'
-          import os
+          import os, sys
           data = os.environ["UNITY_LICENSE"].encode("utf-8")
           print("UNITY_LICENSE bytes:", len(data), "lines:", data.count(b"\n") + 1)
-          print("starts with BOM:", data.startswith(b"\xef\xbb\xbf"), "| starts with '<':", data.lstrip(b"\xef\xbb\xbf").startswith(b"<"))
-          print("contains <?xml:", b"<?xml" in data, "| contains <root:", b"<root" in data, "| contains <License:", b"<License" in data)
-          print("contains Signature:", b"Signature" in data, "| contains DeveloperData:", b"DeveloperData" in data, "| contains SystemInfo:", b"SystemInfo" in data)
-          print("has CR:", b"\r" in data, "| has quotes at start/end:", data[:1] in (b'"', b"'"))
+          looks_like_ulf = b"<?xml" in data and b"<License" in data and b"Signature" in data
+          print("looks like a Unity .ulf file:", looks_like_ulf)
+          if not looks_like_ulf:
+              print("::error title=UNITY_LICENSE is not a Unity license file::The secret must contain the whole text of Unity_lic.ulf (an XML file of about 2-3 KB starting with <?xml and containing <License ...>). See docs/SETUP_TH.md step 3.")
+              sys.exit(1)
           PY
           else
             echo "has_license=false" >> "$GITHUB_OUTPUT"
