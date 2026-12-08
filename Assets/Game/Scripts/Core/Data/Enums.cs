@@ -12,7 +12,6 @@ namespace IronPerimeter.Core
         MachineGun = 0,
         Sniper = 1,
         Mortar = 2,
-        Wall = 3,
     }
 
     public enum DamageType

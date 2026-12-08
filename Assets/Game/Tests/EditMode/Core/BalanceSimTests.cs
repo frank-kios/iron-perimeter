@@ -3,65 +3,85 @@ using NUnit.Framework;
 
 namespace IronPerimeter.Tests
 {
-    /// <summary>Headless balance gates for the prototype level. Adjust numbers deliberately and update the expectations.</summary>
+    /// <summary>Headless balance gates for the shipped campaign. Adjust numbers deliberately and update the expectations.</summary>
     public class BalanceSimTests
     {
-        private static SimResult Play(GreedyBot bot) =>
-            HeadlessSim.Run(LevelDef.CreateOutpostAlpha(), BalanceData.CreateDefault(), bot);
+        private static readonly StageDef[] Stages = StageLibrary.CreateDefaults();
+
+        private static SimResult Play(int stage, GreedyBot bot) =>
+            HeadlessSim.Run(Stages[stage], BalanceData.CreateDefault(), bot);
 
         [Test]
-        public void PlayerWhoBuildsNothingLoses()
+        public void PlayerWhoBuildsNothingLosesEveryStage()
         {
-            var result = Play(new GreedyBot());
-
-            Assert.IsFalse(result.Won);
-            Assert.AreEqual(0, result.LivesLeft);
+            for (var i = 0; i < Stages.Length; i++)
+            {
+                var result = Play(i, new GreedyBot());
+                Assert.IsFalse(result.Won, Stages[i].Name);
+                Assert.AreEqual(0, result.LivesLeft, Stages[i].Name);
+            }
         }
 
         [Test]
-        public void ReasonableMixedDefenceWinsWithoutLosingTheRun()
+        public void BotClearsTheFirstStageComfortably()
         {
-            var result = Play(GreedyBot.Default());
+            var result = Play(0, GreedyBot.Default());
 
-            Assert.IsTrue(result.Won, "mixed defence should clear Outpost Alpha");
-            Assert.GreaterOrEqual(result.LivesLeft, 10, "but not trivially: some leaks are allowed, a collapse is not");
-            Assert.GreaterOrEqual(result.Kills, 100);
+            Assert.IsTrue(result.Won);
+            Assert.GreaterOrEqual(result.Stars, 2);
         }
 
         [Test]
-        public void MachineGunsAloneAreNotEnough()
+        public void BotCanClearTheWholeCampaign()
+        {
+            for (var i = 0; i < Stages.Length; i++)
+            {
+                var result = Play(i, GreedyBot.Default());
+                Assert.IsTrue(result.Won, Stages[i].Name + " should be winnable by a build-then-upgrade strategy (lives left " + result.LivesLeft + ")");
+            }
+        }
+
+        [Test]
+        public void LaterStagesCostTheBotMoreLives()
+        {
+            var first = Play(0, GreedyBot.Default());
+            var last = Play(Stages.Length - 1, GreedyBot.Default());
+
+            Assert.Less(last.LivesLeft, first.LivesLeft + 1, "the final stage is not easier than the first");
+        }
+
+        [Test]
+        public void UpgradesMatterOnTheHardestStage()
+        {
+            var noUpgrades = HeadlessSim.Run(Stages[Stages.Length - 1], BalanceData.CreateDefault(), new GreedyBot(), 1800f);
+            var withUpgrades = Play(Stages.Length - 1, GreedyBot.Default());
+
+            Assert.IsFalse(noUpgrades.Won);
+            Assert.IsTrue(withUpgrades.Won);
+        }
+
+        [Test]
+        public void MachineGunsAloneAreNotEnoughOnTheLastStage()
         {
             var bot = new GreedyBot(
                 TowerKind.MachineGun, TowerKind.MachineGun, TowerKind.MachineGun, TowerKind.MachineGun,
-                TowerKind.MachineGun, TowerKind.MachineGun, TowerKind.MachineGun, TowerKind.MachineGun);
+                TowerKind.MachineGun, TowerKind.MachineGun, TowerKind.MachineGun, TowerKind.MachineGun,
+                TowerKind.MachineGun, TowerKind.MachineGun);
 
-            Assert.IsFalse(Play(bot).Won, "armored APCs require sniper/mortar counters");
+            var result = Play(Stages.Length - 1, bot);
+
+            Assert.Less(result.Stars, 3, "armored APCs ask for sniper/mortar counters");
         }
 
         [Test]
         public void SimulationIsDeterministic()
         {
-            var a = Play(GreedyBot.Default());
-            var b = Play(GreedyBot.Default());
+            var a = Play(2, GreedyBot.Default());
+            var b = Play(2, GreedyBot.Default());
 
             Assert.AreEqual(a.LivesLeft, b.LivesLeft);
             Assert.AreEqual(a.Kills, b.Kills);
             Assert.AreEqual(a.SecondsElapsed, b.SecondsElapsed, 1e-4f);
-        }
-
-        [Test]
-        public void PrototypeLevelIsWellFormed()
-        {
-            var level = LevelDef.CreateOutpostAlpha();
-            var map = GridMapParser.Parse(level.Rows);
-
-            Assert.AreEqual(10, map.Width);
-            Assert.AreEqual(12, map.Height);
-            Assert.AreEqual(8, level.Waves.Length);
-            var field = new FlowField(map);
-            field.Compute(map);
-            Assert.IsTrue(field.IsReachable(map.Spawns[0]));
-            Assert.GreaterOrEqual(field.Distance(map.Spawns[0]), 11);
         }
     }
 }

@@ -14,7 +14,6 @@ namespace IronPerimeter.Gameplay
         private readonly MaterialLibrary _materials;
         private readonly Color _dark = new Color(0.12f, 0.12f, 0.12f);
         private readonly Color _concrete = new Color(0.55f, 0.55f, 0.5f);
-        private readonly Color _sand = new Color(0.72f, 0.62f, 0.4f);
 
         public PlaceholderArt(MaterialLibrary materials)
         {
@@ -97,6 +96,7 @@ namespace IronPerimeter.Gameplay
             switch (kind)
             {
                 case TowerKind.MachineGun:
+                default:
                     Part(root.transform, MeshLibrary.Cylinder, concrete, new Vector3(0f, 0.1f, 0f), new Vector3(0.74f, 0.1f, 0.74f), Vector3.zero);
                     turret = Part(root.transform, MeshLibrary.Cube, body, new Vector3(0f, 0.38f, 0f), new Vector3(0.34f, 0.24f, 0.34f), Vector3.zero);
                     Part(turret, MeshLibrary.Cube, darkMat, new Vector3(0f, 0.1f, 1.1f), new Vector3(0.22f, 0.22f, 1.6f), Vector3.zero);
@@ -112,36 +112,66 @@ namespace IronPerimeter.Gameplay
                     turret = Part(root.transform, MeshLibrary.Cylinder, body, new Vector3(0f, 0.42f, 0f), new Vector3(0.34f, 0.28f, 0.34f), new Vector3(35f, 0f, 0f));
                     Part(root.transform, MeshLibrary.Cube, darkMat, new Vector3(0f, 0.26f, -0.18f), new Vector3(0.5f, 0.1f, 0.3f), Vector3.zero);
                     break;
-                default:
-                    Part(root.transform, MeshLibrary.Cube, _materials.Lit(_sand), new Vector3(0f, 0.22f, 0f), new Vector3(0.92f, 0.44f, 0.92f), Vector3.zero);
-                    Part(root.transform, MeshLibrary.Cube, _materials.Lit(_sand * 0.85f), new Vector3(0f, 0.5f, 0f), new Vector3(0.7f, 0.14f, 0.7f), Vector3.zero);
-                    break;
             }
 
             return root;
         }
 
-        public void BuildRock(Transform parent, GridCoord cell, Vector3 center)
+        /// <summary>Three small markers on the tower base; the first <c>level</c> of them are lit.</summary>
+        public Transform[] AddLevelPips(Transform root)
         {
-            var seed = cell.X * 73856093 ^ cell.Y * 19349663;
+            var pips = new Transform[3];
+            var gold = _materials.Unlit(new Color(1f, 0.8f, 0.2f));
+            for (var i = 0; i < pips.Length; i++)
+            {
+                pips[i] = Part(root, MeshLibrary.Cube, gold, new Vector3((i - 1) * 0.2f, 0.26f, -0.42f), new Vector3(0.12f, 0.08f, 0.08f), Vector3.zero);
+                pips[i].gameObject.SetActive(false);
+            }
+
+            return pips;
+        }
+
+        /// <summary>Concrete pad that marks a build slot.</summary>
+        public Transform BuildSlotPad(Transform parent, Vector3 center)
+        {
+            var pad = new GameObject("Slot Pad").transform;
+            pad.SetParent(parent, false);
+            pad.position = center;
+            Part(pad, MeshLibrary.Cylinder, _materials.Lit(new Color(0.46f, 0.47f, 0.43f)), new Vector3(0f, 0.025f, 0f), new Vector3(0.92f, 0.025f, 0.92f), Vector3.zero);
+            Part(pad, MeshLibrary.Cylinder, _materials.Lit(new Color(0.3f, 0.32f, 0.3f)), new Vector3(0f, 0.055f, 0f), new Vector3(0.74f, 0.012f, 0.74f), Vector3.zero);
+            Part(pad, MeshLibrary.Cube, _materials.Unlit(new Color(0.95f, 0.85f, 0.3f)), new Vector3(0f, 0.065f, 0f), new Vector3(0.36f, 0.01f, 0.07f), Vector3.zero);
+            Part(pad, MeshLibrary.Cube, _materials.Unlit(new Color(0.95f, 0.85f, 0.3f)), new Vector3(0f, 0.065f, 0f), new Vector3(0.07f, 0.01f, 0.36f), Vector3.zero);
+            return pad;
+        }
+
+        public void BuildRock(Transform parent, int seed, Vector3 center, float scale)
+        {
             var yaw = (seed & 0xFF) / 255f * 90f;
             var rock = _materials.Lit(new Color(0.38f, 0.38f, 0.36f));
-            Part(parent, MeshLibrary.Cube, rock, center + new Vector3(0f, 0.28f, 0f), new Vector3(0.78f, 0.56f, 0.78f), new Vector3(0f, yaw, 0f));
-            Part(parent, MeshLibrary.Sphere, _materials.Lit(new Color(0.46f, 0.46f, 0.43f)), center + new Vector3(0.1f, 0.5f, -0.05f), new Vector3(0.5f, 0.4f, 0.5f), Vector3.zero);
+            Part(parent, MeshLibrary.Cube, rock, center + new Vector3(0f, 0.28f * scale, 0f), new Vector3(0.78f, 0.56f, 0.78f) * scale, new Vector3(0f, yaw, 0f));
+            Part(parent, MeshLibrary.Sphere, _materials.Lit(new Color(0.46f, 0.46f, 0.43f)), center + new Vector3(0.1f, 0.5f, -0.05f) * scale, new Vector3(0.5f, 0.4f, 0.5f) * scale, Vector3.zero);
         }
 
-        public void BuildSpawn(Transform parent, Vector3 center)
+        public void BuildSpawn(Transform parent, Vector3 center, float yaw)
         {
-            Part(parent, MeshLibrary.Cylinder, _materials.Lit(new Color(0.75f, 0.2f, 0.18f)), center + new Vector3(0f, 0.02f, 0f), new Vector3(0.9f, 0.02f, 0.9f), Vector3.zero);
-            Part(parent, MeshLibrary.Cube, _materials.Lit(new Color(0.3f, 0.3f, 0.3f)), center + new Vector3(0f, 0.18f, 0.42f), new Vector3(0.9f, 0.3f, 0.12f), Vector3.zero);
+            var root = new GameObject("Spawn").transform;
+            root.SetParent(parent, false);
+            root.position = center;
+            root.rotation = Quaternion.Euler(0f, yaw, 0f);
+            Part(root, MeshLibrary.Cylinder, _materials.Lit(new Color(0.75f, 0.2f, 0.18f)), new Vector3(0f, 0.04f, 0f), new Vector3(1.0f, 0.02f, 1.0f), Vector3.zero);
+            Part(root, MeshLibrary.Cube, _materials.Lit(new Color(0.3f, 0.3f, 0.3f)), new Vector3(0f, 0.2f, -0.46f), new Vector3(1.0f, 0.34f, 0.12f), Vector3.zero);
         }
 
-        public void BuildBase(Transform parent, Vector3 center)
+        public void BuildBase(Transform parent, Vector3 center, float yaw)
         {
-            Part(parent, MeshLibrary.Cylinder, _materials.Lit(new Color(0.2f, 0.45f, 0.75f)), center + new Vector3(0f, 0.02f, 0f), new Vector3(0.95f, 0.02f, 0.95f), Vector3.zero);
-            Part(parent, MeshLibrary.Cube, _materials.Lit(new Color(0.35f, 0.4f, 0.35f)), center + new Vector3(0f, 0.25f, -0.15f), new Vector3(0.7f, 0.5f, 0.45f), Vector3.zero);
-            Part(parent, MeshLibrary.Cylinder, _materials.Lit(_concrete), center + new Vector3(0.38f, 0.5f, 0.1f), new Vector3(0.05f, 0.5f, 0.05f), Vector3.zero);
-            Part(parent, MeshLibrary.Cube, _materials.Lit(new Color(0.9f, 0.9f, 0.9f)), center + new Vector3(0.38f, 0.92f, 0.1f), new Vector3(0.02f, 0.18f, 0.3f), Vector3.zero);
+            var root = new GameObject("Base").transform;
+            root.SetParent(parent, false);
+            root.position = center;
+            root.rotation = Quaternion.Euler(0f, yaw, 0f);
+            Part(root, MeshLibrary.Cylinder, _materials.Lit(new Color(0.2f, 0.45f, 0.75f)), new Vector3(0f, 0.04f, 0f), new Vector3(1.05f, 0.02f, 1.05f), Vector3.zero);
+            Part(root, MeshLibrary.Cube, _materials.Lit(new Color(0.35f, 0.4f, 0.35f)), new Vector3(0f, 0.27f, 0.2f), new Vector3(0.7f, 0.5f, 0.45f), Vector3.zero);
+            Part(root, MeshLibrary.Cylinder, _materials.Lit(_concrete), new Vector3(0.38f, 0.52f, 0.35f), new Vector3(0.05f, 0.5f, 0.05f), Vector3.zero);
+            Part(root, MeshLibrary.Cube, _materials.Lit(new Color(0.9f, 0.9f, 0.9f)), new Vector3(0.38f, 0.94f, 0.35f), new Vector3(0.02f, 0.18f, 0.3f), Vector3.zero);
         }
     }
 }

@@ -23,7 +23,7 @@ Unity Personal cannot be licensed for CI (Unity's manual activation does not sup
 see the licence note at the end). Decision: **the owner builds locally on Windows** (Unity 6000.3.30f1 + Android module) with
 `tools/build-android.bat` (guide in Thai: `docs/SETUP_TH.md`). CI stays license-free:
 
-- All pure game logic (grid, pathfinding, validation, waves, economy) is developed and tested license-free with `dotnet test`.
+- All pure game logic (stages, enemy paths, build slots, waves, economy, upgrade/swap/sell rules, campaign progress, balance bot) is developed and tested license-free with `dotnet test`.
 - Unity-facing code is compile-checked license-free against the real editor DLLs (`tools/compile-check`).
 - Scene/asset/settings YAML and the Android build are unverified until the owner's first local import. Expect a fix-up round
   (settings files and `Boot.unity` were derived from Unity's own URP template and hand-patched, not produced by the editor).
@@ -57,3 +57,13 @@ limited, so using the same license from CI and the VM may need seat juggling.
 - Unity's manual-activation docs state it "doesn't support ... Unity Personal"; Personal is activated by signing in to the Hub (Hub 3.7+ does it automatically) and the `.ulf` only appears after an Editor has run once on that machine. In practice the owner could not get a `.ulf` that CI accepted (a 28-byte non-XML secret, then a pasted `.alf`).
 - GameCI v4 needs a real `.ulf` in `UNITY_LICENSE` plus `UNITY_EMAIL` and `UNITY_PASSWORD`. `ci.yml` checks the shape of the secret in `unity-license-check` and skips the Unity jobs with a notice when it is absent or not a `.ulf`.
 - The earlier `request-activation-file.yml` workflow was removed (its route does not work for Personal). An optional appendix in `docs/SETUP_TH.md` keeps the CI secret steps for anyone with a licence that does issue a `.ulf`.
+
+## Design change: stage campaign with fixed roads (after M1)
+
+The maze/wall mechanic and its pathfinding were replaced by fixed enemy roads plus predefined build pads
+(see [GAME_DESIGN.md](GAME_DESIGN.md)). Verification status of that change:
+
+- WORKS license-free: `dotnet test tools/dotnet-tests/Core.Tests` (stage validation, slot occupancy, upgrade, swap refund, sell, path following, campaign progression and saving format, headless balance sim of all stages), `dotnet run --project tools/gen-data check`, `tools/compile-check`.
+- NOT verified without a Unity licence: the new scene content built at runtime (road mesh, pads, stage-select UI, scroll view), PlayMode tests (`BootSceneSmokeTests`) and the Android build.
+  Expect a fix-up round from the owner's first local run (`tools\build-android.bat`, summary in `Builds\logs\latest-summary.txt`).
+- `tools/build-android.bat` / `.ps1` and the editor build menu are unchanged by this refactor.

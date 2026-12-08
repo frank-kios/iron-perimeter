@@ -1,81 +1,36 @@
-using System.Collections.Generic;
 using IronPerimeter.Core;
 using UnityEngine;
 
 namespace IronPerimeter.Gameplay
 {
-    /// <summary>Transient placement aids: build ghost with validity marker, range rings and the enemy route line.</summary>
+    /// <summary>Transient selection aids: highlight ring around the selected slot and the range rings of a tower.</summary>
     public sealed class OverlayView : MonoBehaviour
     {
         private const int RingSegments = 48;
 
         private GridSpace _space;
-        private PlaceholderArt _art;
-        private GameCatalog _catalog;
-        private readonly GameObject[] _ghosts = new GameObject[4];
-        private Transform _marker;
-        private Material _validMat;
-        private Material _invalidMat;
-        private MeshRenderer _markerRenderer;
-        private LineRenderer _route;
+        private LineRenderer _selection;
         private LineRenderer _outerRing;
         private LineRenderer _innerRing;
-        private GameObject _activeGhost;
 
-        public void Build(GridSpace space, PlaceholderArt art, GameCatalog catalog)
+        public void Build(GridSpace space, PlaceholderArt art)
         {
             _space = space;
-            _art = art;
-            _catalog = catalog;
-            _validMat = art.Materials.Unlit(new Color(0.2f, 0.9f, 0.35f));
-            _invalidMat = art.Materials.Unlit(new Color(0.95f, 0.2f, 0.2f));
-            _marker = art.Part(transform, MeshLibrary.Cube, _validMat, Vector3.zero, new Vector3(0.92f, 0.04f, 0.92f), Vector3.zero);
-            _markerRenderer = _marker.GetComponent<MeshRenderer>();
-            _marker.gameObject.SetActive(false);
-
-            _route = CreateLine("Route", art.Materials.Unlit(new Color(1f, 0.85f, 0.2f)), 0.1f, false);
-            _outerRing = CreateLine("Range", art.Materials.Unlit(new Color(0.9f, 0.95f, 1f)), 0.05f, true);
-            _innerRing = CreateLine("Min Range", art.Materials.Unlit(new Color(1f, 0.45f, 0.35f)), 0.05f, true);
+            _selection = CreateLine("Selection", art.Materials.Unlit(new Color(1f, 0.9f, 0.3f)), 0.08f);
+            _outerRing = CreateLine("Range", art.Materials.Unlit(new Color(0.9f, 0.95f, 1f)), 0.05f);
+            _innerRing = CreateLine("Min Range", art.Materials.Unlit(new Color(1f, 0.45f, 0.35f)), 0.05f);
         }
 
-        public void ShowGhost(TowerKind kind, GridCoord cell, bool valid)
+        public void ShowSelection(float x, float y)
         {
-            var ghost = _ghosts[(int)kind];
-            if (ghost == null)
-            {
-                var data = _catalog.Tower(kind);
-                ghost = _art.CreateTower(kind, data != null ? data.color : Color.gray, out _);
-                ghost.transform.SetParent(transform, false);
-                _ghosts[(int)kind] = ghost;
-            }
-
-            if (_activeGhost != null && _activeGhost != ghost)
-            {
-                _activeGhost.SetActive(false);
-            }
-
-            _activeGhost = ghost;
-            ghost.transform.position = _space.ToWorld(cell);
-            ghost.SetActive(true);
-            _marker.position = _space.ToWorld(cell, 0.03f);
-            _markerRenderer.sharedMaterial = valid ? _validMat : _invalidMat;
-            _marker.gameObject.SetActive(true);
+            DrawRing(_selection, _space.ToWorld(x, y, 0.09f), 0.58f);
         }
 
-        public void HideGhost()
-        {
-            if (_activeGhost != null)
-            {
-                _activeGhost.SetActive(false);
-                _activeGhost = null;
-            }
+        public void HideSelection() => _selection.enabled = false;
 
-            _marker.gameObject.SetActive(false);
-        }
-
-        public void ShowRange(GridCoord cell, float range, float minRange)
+        public void ShowRange(float x, float y, float range, float minRange)
         {
-            var center = _space.ToWorld(cell, 0.06f);
+            var center = _space.ToWorld(x, y, 0.06f);
             DrawRing(_outerRing, center, range);
             if (minRange > 0f)
             {
@@ -93,33 +48,14 @@ namespace IronPerimeter.Gameplay
             _innerRing.enabled = false;
         }
 
-        public void ShowRoute(List<GridCoord> cells)
-        {
-            if (cells == null || cells.Count < 2)
-            {
-                _route.enabled = false;
-                return;
-            }
-
-            _route.positionCount = cells.Count;
-            for (var i = 0; i < cells.Count; i++)
-            {
-                _route.SetPosition(i, _space.ToWorld(cells[i], 0.07f));
-            }
-
-            _route.enabled = true;
-        }
-
-        public void HideRoute() => _route.enabled = false;
-
-        private LineRenderer CreateLine(string lineName, Material material, float width, bool loop)
+        private LineRenderer CreateLine(string lineName, Material material, float width)
         {
             var go = new GameObject(lineName);
             go.transform.SetParent(transform, false);
             var line = go.AddComponent<LineRenderer>();
             line.sharedMaterial = material;
             line.useWorldSpace = true;
-            line.loop = loop;
+            line.loop = true;
             line.startWidth = width;
             line.endWidth = width;
             line.numCornerVertices = 2;

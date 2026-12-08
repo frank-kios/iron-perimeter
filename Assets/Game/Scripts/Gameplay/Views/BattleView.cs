@@ -19,6 +19,9 @@ namespace IronPerimeter.Gameplay
             public float TargetYaw;
             public int Stamp;
             public TowerKind Kind;
+            public int Level;
+            public float Splash;
+            public Transform[] Pips;
         }
 
         private const float EnemyFollowRate = 30f;
@@ -28,7 +31,7 @@ namespace IronPerimeter.Gameplay
         private readonly Dictionary<int, int> _enemyStamp = new Dictionary<int, int>(64);
         private readonly Dictionary<int, TowerEntry> _towers = new Dictionary<int, TowerEntry>(32);
         private readonly Stack<EnemyView>[] _enemyPools = new Stack<EnemyView>[3];
-        private readonly Stack<TowerEntry>[] _towerPools = new Stack<TowerEntry>[4];
+        private readonly Stack<TowerEntry>[] _towerPools = new Stack<TowerEntry>[3];
         private readonly List<int> _stale = new List<int>(16);
 
         private Battle _battle;
@@ -85,6 +88,10 @@ namespace IronPerimeter.Gameplay
                 }
 
                 entry.Stamp = _stamp;
+                if (entry.Level != tower.Level)
+                {
+                    ApplyLevel(entry, tower);
+                }
             }
 
             _stale.Clear();
@@ -110,8 +117,9 @@ namespace IronPerimeter.Gameplay
             var kind = tower.Stats.Kind;
             var pool = _towerPools[(int)kind];
             var entry = pool.Count > 0 ? pool.Pop() : CreateTowerEntry(kind);
-            entry.Root.transform.position = _space.ToWorld(tower.Cell);
+            entry.Root.transform.position = _space.ToWorld(tower.X, tower.Y);
             entry.Root.SetActive(true);
+            ApplyLevel(entry, tower);
             entry.Yaw = entry.TargetYaw = 0f;
             if (entry.Turret != null)
             {
@@ -132,7 +140,19 @@ namespace IronPerimeter.Gameplay
                 Turret = turret,
                 TurretBase = turret != null ? turret.localRotation : Quaternion.identity,
                 Kind = kind,
+                Pips = _art.AddLevelPips(root.transform),
             };
+        }
+
+        private static void ApplyLevel(TowerEntry entry, Tower tower)
+        {
+            entry.Level = tower.Level;
+            entry.Splash = tower.Stats.SplashRadius;
+            entry.Root.transform.localScale = Vector3.one * (1f + 0.1f * (tower.Level - 1));
+            for (var i = 0; i < entry.Pips.Length; i++)
+            {
+                entry.Pips[i].gameObject.SetActive(i < tower.Level);
+            }
         }
 
         private void SyncEnemies(float deltaTime)
@@ -150,10 +170,10 @@ namespace IronPerimeter.Gameplay
                 }
 
                 _enemyStamp[enemy.Id] = _stamp;
-                var dx = enemy.Target.X - enemy.Cell.X;
-                var dy = enemy.Target.Y - enemy.Cell.Y;
+                var dx = enemy.DirX;
+                var dy = enemy.DirY;
                 var side = ((enemy.Id * 37) % 100) / 100f - 0.5f;
-                var lateral = new Vector3(dy, 0f, -dx) * (side * 0.28f);
+                var lateral = new Vector3(dy, 0f, -dx) * (side * 0.3f);
                 var goal = _space.ToWorld(enemy.X, enemy.Y) + lateral;
                 var t = view.transform;
                 t.position = Vector3.Lerp(t.position, goal, follow);
@@ -163,7 +183,7 @@ namespace IronPerimeter.Gameplay
                     t.rotation = Quaternion.Slerp(t.rotation, look, 1f - Mathf.Exp(-12f * deltaTime));
                 }
 
-                view.SetHp(enemy.Hp / enemy.Stats.MaxHp);
+                view.SetHp(enemy.Hp / enemy.MaxHp);
                 view.HpBarRotation(_billboard);
             }
 
@@ -208,9 +228,9 @@ namespace IronPerimeter.Gameplay
             view.EnemyId = enemy.Id;
             view.ResetState();
             view.transform.position = _space.ToWorld(enemy.X, enemy.Y);
-            var dx = enemy.Target.X - enemy.Cell.X;
-            var dy = enemy.Target.Y - enemy.Cell.Y;
-            view.transform.rotation = dx != 0 || dy != 0 ? Quaternion.LookRotation(new Vector3(dx, 0f, dy)) : Quaternion.identity;
+            view.transform.rotation = enemy.DirX != 0 || enemy.DirY != 0
+                ? Quaternion.LookRotation(new Vector3(enemy.DirX, 0f, enemy.DirY))
+                : Quaternion.identity;
             view.gameObject.SetActive(true);
             return view;
         }
@@ -251,8 +271,12 @@ namespace IronPerimeter.Gameplay
 
                         break;
                     case BattleEventType.ShellImpact:
-                        var mortar = _catalog.Tower(TowerKind.Mortar);
-                        _fx.SpawnBurst(_space.ToWorld(e.X, e.Y, 0.15f), mortar != null ? mortar.splashRadius : 1f, 0.35f);
+                        var splash = _towers.TryGetValue(e.Id, out var mortar) && mortar.Splash > 0f ? mortar.Splash : 1.1f;
+                        _fx.SpawnBurst(_space.ToWorld(e.X, e.Y, 0.15f), splash, 0.35f);
+                        break;
+                    case BattleEventType.TowerUpgraded:
+                    case BattleEventType.TowerBuilt:
+                        _fx.SpawnBurst(_space.ToWorld(e.X, e.Y, 0.2f), 0.7f, 0.3f);
                         break;
                     case BattleEventType.EnemyKilled:
                         _fx.SpawnBurst(_space.ToWorld(e.X, e.Y, 0.3f), 0.28f, 0.2f);

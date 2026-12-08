@@ -63,9 +63,17 @@ namespace IronPerimeter.Gameplay
             _timer = 0f;
             var b = _game.Battle;
             var layout = Screen.width >= Screen.height ? "landscape" : "portrait";
+            if (b == null)
+            {
+                _text.text = GameInfo.Name + " " + GameInfo.Milestone
+                    + "\n" + _fps.ToString("0") + " fps  " + layout + " " + Screen.width + "x" + Screen.height
+                    + "\nstage select";
+                return;
+            }
+
             _text.text = GameInfo.Name + " " + GameInfo.Milestone
                 + "\n" + _fps.ToString("0") + " fps  " + layout + " " + Screen.width + "x" + Screen.height
-                + "\nwave " + b.Waves.WavesStarted + "/" + b.Waves.WaveCount + " " + b.Waves.State
+                + "\nstage " + (_game.StageIndex + 1) + "  wave " + b.Waves.WavesStarted + "/" + b.Waves.WaveCount + " " + b.Waves.State
                 + "  enemies " + b.Enemies.Count + "  towers " + b.Towers.Count
                 + "\ngold " + b.Economy.Gold + "  lives " + b.Economy.Lives + "  " + b.Phase
                 + (_game.AutopilotEnabled ? "  [autopilot]" : string.Empty);

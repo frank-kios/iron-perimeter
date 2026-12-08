@@ -11,65 +11,64 @@ namespace IronPerimeter.Core
     }
 
     /// <summary>
-    /// Complete headless tower-defense simulation: grid + maze rules, waves, enemies, towers, shells, economy.
-    /// Views (Gameplay assembly) only read this state and the <see cref="Events"/> list.
+    /// Complete headless tower-defense simulation: fixed enemy paths, fixed build slots, waves, enemies, towers,
+    /// shells and economy. Views (Gameplay assembly) only read this state and the <see cref="Events"/> list.
     /// </summary>
     public sealed class Battle
     {
         public const float EarlyCallGoldPerSecond = 1f;
-        private const float ArriveEpsilon = 1e-4f;
 
-        private readonly LevelDef _level;
-        private readonly FlowField _flow;
-        private readonly PathValidator _validator;
+        private readonly StageDef _stage;
         private readonly WaveController _waves;
+        private readonly EnemyPath[] _paths;
+        private readonly BuildSlot[] _slots;
         private readonly List<SpawnRequest> _spawnBuffer = new List<SpawnRequest>(16);
-        private readonly List<GridCoord> _enemyCells = new List<GridCoord>(64);
         private readonly Stack<Enemy> _enemyPool = new Stack<Enemy>();
         private readonly List<Shell> _shells = new List<Shell>(32);
         private readonly int[] _aliveByWave;
         private readonly bool[] _clearPaid;
-        private readonly Tower[] _towerAt;
         private int _nextEnemyId = 1;
         private int _nextTowerId = 1;
 
-        public Battle(LevelDef level, BalanceData balance, bool recordEvents = true)
+        public Battle(StageDef stage, BalanceData balance, bool recordEvents = true)
         {
-            _level = level;
-            Balance = balance;
-            RecordEvents = recordEvents;
-            Map = GridMapParser.Parse(level.Rows);
-            _flow = new FlowField(Map);
-            _validator = new PathValidator(Map);
-            _waves = new WaveController(level.Waves, level.InterWaveDelay);
-            Economy = new Economy(level.StartGold, level.StartLives);
-            _aliveByWave = new int[level.Waves.Length];
-            _clearPaid = new bool[level.Waves.Length];
-            _towerAt = new Tower[Map.CellCount];
-            _flow.Compute(Map);
-            if (Map.Spawns.Count == 0 || !Map.HasBase)
+            var problems = stage.Validate();
+            if (problems.Count > 0)
             {
-                throw new ArgumentException("Level needs at least one spawn (S) and a base (B).");
+                throw new ArgumentException("Stage '" + stage.Name + "' is invalid: " + string.Join("; ", problems));
             }
 
-            for (var i = 0; i < Map.Spawns.Count; i++)
+            _stage = stage;
+            Balance = balance;
+            RecordEvents = recordEvents;
+            _waves = new WaveController(stage.Waves, stage.InterWaveDelay);
+            Economy = new Economy(stage.StartGold, stage.StartLives);
+            _aliveByWave = new int[stage.Waves.Length];
+            _clearPaid = new bool[stage.Waves.Length];
+            _paths = new EnemyPath[stage.Paths.Length];
+            for (var i = 0; i < _paths.Length; i++)
             {
-                if (!_flow.IsReachable(Map.Spawns[i]))
-                {
-                    throw new ArgumentException("Level '" + level.Name + "': spawn " + Map.Spawns[i] + " cannot reach the base.");
-                }
+                _paths[i] = new EnemyPath(stage.Paths[i]);
+            }
+
+            _slots = new BuildSlot[stage.Slots.Length];
+            for (var i = 0; i < _slots.Length; i++)
+            {
+                _slots[i] = new BuildSlot { Index = i, X = stage.Slots[i].X, Y = stage.Slots[i].Y };
             }
         }
 
-        public GridMap Map { get; }
+        public StageDef Stage => _stage;
 
         public BalanceData Balance { get; }
 
         public Economy Economy { get; }
 
-        public FlowField Flow => _flow;
-
         public WaveController Waves => _waves;
+
+        public IReadOnlyList<EnemyPath> Paths => _paths;
+
+        public IReadOnlyList<BuildSlot> Slots => _slots;
 
         public BattlePhase Phase { get; private set; } = BattlePhase.Playing;
 
@@ -102,71 +101,160 @@ namespace IronPerimeter.Core
             }
         }
 
-        public Tower TowerAt(GridCoord c) => Map.InBounds(c) ? _towerAt[Map.IndexOf(c)] : null;
+        public Tower TowerInSlot(int slot) => slot >= 0 && slot < _slots.Length ? _slots[slot].Tower : null;
 
         // ---------------------------------------------------------------- player actions
 
-        /// <summary>Validation only: what would happen if the player tried to build here now.</summary>
-        public PlacementResult EvaluatePlacement(TowerKind kind, GridCoord cell)
+        public ActionResult EvaluateBuild(int slot, TowerKind kind)
         {
             if (Phase != BattlePhase.Playing)
             {
-                return PlacementResult.GameOver;
+                return ActionResult.GameOver;
             }
 
-            FillEnemyCells();
-            var result = _validator.CanBuild(Map, cell, _enemyCells);
-            if (result != PlacementResult.Ok)
+            if (slot < 0 || slot >= _slots.Length)
             {
-                return result;
+                return ActionResult.InvalidSlot;
             }
 
-            return Economy.CanAfford(Balance.Tower(kind).Cost) ? PlacementResult.Ok : PlacementResult.NotEnoughGold;
+            if (_slots[slot].Tower != null)
+            {
+                return ActionResult.SlotOccupied;
+            }
+
+            return Economy.CanAfford(Balance.Tower(kind).Cost) ? ActionResult.Ok : ActionResult.NotEnoughGold;
         }
 
-        public PlacementResult TryPlace(TowerKind kind, GridCoord cell)
+        public ActionResult TryBuild(int slot, TowerKind kind)
         {
-            var result = EvaluatePlacement(kind, cell);
-            if (result != PlacementResult.Ok)
+            var result = EvaluateBuild(slot, kind);
+            if (result != ActionResult.Ok)
             {
                 return result;
             }
 
             var stats = Balance.Tower(kind);
             Economy.TrySpend(stats.Cost);
-            var tower = new Tower
-            {
-                Id = _nextTowerId++,
-                Stats = stats,
-                Cell = cell,
-                Cooldown = 0f,
-                Mode = TargetMode.First,
-                Invested = stats.Cost,
-            };
-            Map.Set(cell, kind == TowerKind.Wall ? CellType.Wall : CellType.Tower);
-            _towerAt[Map.IndexOf(cell)] = tower;
-            Towers.Add(tower);
-            RefreshFlow();
-            Emit(BattleEventType.TowerBuilt, tower.Id, (int)kind, cell.X, cell.Y);
-            return PlacementResult.Ok;
+            PlaceTower(_slots[slot], stats);
+            return ActionResult.Ok;
         }
 
-        /// <summary>Sells the building on a cell for the refund rate. Opening a cell can never break connectivity.</summary>
-        public bool Sell(GridCoord cell)
+        public ActionResult EvaluateUpgrade(int slot)
         {
-            var tower = TowerAt(cell);
-            if (tower == null || Phase != BattlePhase.Playing)
+            if (Phase != BattlePhase.Playing)
             {
-                return false;
+                return ActionResult.GameOver;
             }
 
-            Economy.Earn(Balance.SellValue(tower.Invested));
-            _towerAt[Map.IndexOf(cell)] = null;
-            Towers.Remove(tower);
-            Map.Set(cell, CellType.Empty);
-            RefreshFlow();
-            Emit(BattleEventType.TowerSold, tower.Id, (int)tower.Stats.Kind, cell.X, cell.Y);
-            return true;
+            if (slot < 0 || slot >= _slots.Length)
+            {
+                return ActionResult.InvalidSlot;
+            }
+
+            var tower = _slots[slot].Tower;
+            if (tower == null)
+            {
+                return ActionResult.SlotEmpty;
+            }
+
+            if (tower.Level >= Balance.MaxLevel)
+            {
+                return ActionResult.MaxLevel;
+            }
+
+            return Economy.CanAfford(Balance.UpgradeCost(tower.Kind, tower.Level)) ? ActionResult.Ok : ActionResult.NotEnoughGold;
+        }
+
+        public ActionResult TryUpgrade(int slot)
+        {
+            var result = EvaluateUpgrade(slot);
+            if (result != ActionResult.Ok)
+            {
+                return result;
+            }
+
+            var tower = _slots[slot].Tower;
+            var next = Balance.Tower(tower.Kind, tower.Level + 1);
+            Economy.TrySpend(next.Cost);
+            tower.Stats = next;
+            tower.Invested += next.Cost;
+            Emit(BattleEventType.TowerUpgraded, tower.Id, tower.Level, tower.X, tower.Y);
+            return ActionResult.Ok;
+        }
+
+        /// <summary>Gold the player gets back for a tower in this slot (sell or swap), or 0 if the slot is empty.</summary>
+        public int RefundFor(int slot)
+        {
+            var tower = TowerInSlot(slot);
+            return tower == null ? 0 : Balance.SellValue(tower.Invested);
+        }
+
+        /// <summary>Validation for swapping the tower in a slot to another type: refund first, then pay for a fresh level-1 tower.</summary>
+        public ActionResult EvaluateSwap(int slot, TowerKind kind)
+        {
+            if (Phase != BattlePhase.Playing)
+            {
+                return ActionResult.GameOver;
+            }
+
+            if (slot < 0 || slot >= _slots.Length)
+            {
+                return ActionResult.InvalidSlot;
+            }
+
+            var tower = _slots[slot].Tower;
+            if (tower == null)
+            {
+                return ActionResult.SlotEmpty;
+            }
+
+            if (tower.Kind == kind)
+            {
+                return ActionResult.SameKind;
+            }
+
+            return Economy.Gold + Balance.SellValue(tower.Invested) >= Balance.Tower(kind).Cost
+                ? ActionResult.Ok
+                : ActionResult.NotEnoughGold;
+        }
+
+        /// <summary>Net gold change of a swap (negative = the player pays). Use only on occupied slots.</summary>
+        public int SwapNetCost(int slot, TowerKind kind) => Balance.Tower(kind).Cost - RefundFor(slot);
+
+        public ActionResult TrySwap(int slot, TowerKind kind)
+        {
+            var result = EvaluateSwap(slot, kind);
+            if (result != ActionResult.Ok)
+            {
+                return result;
+            }
+
+            var target = _slots[slot];
+            RemoveTower(target, true);
+            Economy.TrySpend(Balance.Tower(kind).Cost);
+            PlaceTower(target, Balance.Tower(kind));
+            return ActionResult.Ok;
+        }
+
+        public ActionResult Sell(int slot)
+        {
+            if (Phase != BattlePhase.Playing)
+            {
+                return ActionResult.GameOver;
+            }
+
+            if (slot < 0 || slot >= _slots.Length)
+            {
+                return ActionResult.InvalidSlot;
+            }
+
+            if (_slots[slot].Tower == null)
+            {
+                return ActionResult.SlotEmpty;
+            }
+
+            RemoveTower(_slots[slot], true);
+            return ActionResult.Ok;
         }
 
         public bool CanStartNextWave => Phase == BattlePhase.Playing && _waves.CanStartNext;
@@ -189,22 +277,44 @@ namespace IronPerimeter.Core
             return true;
         }
 
-        public void SetTargetMode(GridCoord cell, TargetMode mode)
+        public void SetTargetMode(int slot, TargetMode mode)
         {
-            var tower = TowerAt(cell);
+            var tower = TowerInSlot(slot);
             if (tower != null)
             {
                 tower.Mode = mode;
             }
         }
 
-        /// <summary>
-        /// Route from a spawn to the base if <paramref name="hypotheticalBlock"/> were built (use (-1,-1) for none).
-        /// Returns step count or -1 when sealed. Appends cells to <paramref name="output"/>.
-        /// </summary>
-        public int PreviewRoute(int spawnIndex, GridCoord hypotheticalBlock, List<GridCoord> output)
+        private void PlaceTower(BuildSlot slot, TowerStats stats)
         {
-            return _validator.PreviewPath(Map, hypotheticalBlock, Map.Spawns[spawnIndex], output);
+            var tower = new Tower
+            {
+                Id = _nextTowerId++,
+                SlotIndex = slot.Index,
+                Stats = stats,
+                X = slot.X,
+                Y = slot.Y,
+                Cooldown = 0f,
+                Mode = TargetMode.First,
+                Invested = stats.Cost,
+            };
+            slot.Tower = tower;
+            Towers.Add(tower);
+            Emit(BattleEventType.TowerBuilt, tower.Id, (int)stats.Kind, tower.X, tower.Y);
+        }
+
+        private void RemoveTower(BuildSlot slot, bool refund)
+        {
+            var tower = slot.Tower;
+            if (refund)
+            {
+                Economy.Earn(Balance.SellValue(tower.Invested));
+            }
+
+            slot.Tower = null;
+            Towers.Remove(tower);
+            Emit(BattleEventType.TowerSold, tower.Id, (int)tower.Kind, tower.X, tower.Y);
         }
 
         // ---------------------------------------------------------------- simulation
@@ -224,7 +334,6 @@ namespace IronPerimeter.Core
                 SpawnEnemy(_spawnBuffer[i]);
             }
 
-            RefreshFlow();
             MoveEnemies(dt);
             FireTowers(dt);
             AdvanceShells(dt);
@@ -234,29 +343,21 @@ namespace IronPerimeter.Core
 
         private void SpawnEnemy(SpawnRequest request)
         {
-            var spawn = Map.Spawns[Math.Min(request.SpawnIndex, Map.Spawns.Count - 1)];
+            var pathIndex = Math.Min(request.SpawnIndex, _paths.Length - 1);
             var enemy = _enemyPool.Count > 0 ? _enemyPool.Pop() : new Enemy();
             var stats = Balance.Enemy(request.Kind);
             enemy.Id = _nextEnemyId++;
             enemy.WaveIndex = request.WaveIndex;
+            enemy.PathIndex = pathIndex;
             enemy.Stats = stats;
-            enemy.Hp = stats.MaxHp;
-            enemy.X = spawn.X;
-            enemy.Y = spawn.Y;
-            enemy.Cell = spawn;
-            enemy.Target = _flow.TryGetNext(spawn, out var next) ? next : spawn;
+            enemy.MaxHp = stats.MaxHp * _stage.EnemyHpScale;
+            enemy.Hp = enemy.MaxHp;
+            enemy.Distance = 0f;
+            _paths[pathIndex].Sample(0f, out enemy.X, out enemy.Y, out enemy.DirX, out enemy.DirY);
             enemy.Alive = true;
             Enemies.Add(enemy);
             _aliveByWave[request.WaveIndex]++;
             Emit(BattleEventType.EnemySpawned, enemy.Id, (int)request.Kind, enemy.X, enemy.Y);
-        }
-
-        private void RefreshFlow()
-        {
-            if (_flow.ComputedVersion != Map.Version)
-            {
-                _flow.Compute(Map);
-            }
         }
 
         private void MoveEnemies(float dt)
@@ -264,48 +365,16 @@ namespace IronPerimeter.Core
             for (var i = Enemies.Count - 1; i >= 0; i--)
             {
                 var enemy = Enemies[i];
-                var budget = enemy.Stats.Speed * dt;
-                while (budget > 0f)
+                var path = _paths[enemy.PathIndex];
+                enemy.Distance += enemy.Stats.Speed * dt;
+                if (enemy.Distance >= path.Length)
                 {
-                    if (enemy.Cell == Map.Base && enemy.Target == enemy.Cell)
-                    {
-                        break;
-                    }
-
-                    var dx = enemy.Target.X - enemy.X;
-                    var dy = enemy.Target.Y - enemy.Y;
-                    var distance = (float)Math.Sqrt(dx * dx + dy * dy);
-                    if (distance > budget)
-                    {
-                        enemy.X += dx / distance * budget;
-                        enemy.Y += dy / distance * budget;
-                        budget = 0f;
-                        break;
-                    }
-
-                    enemy.X = enemy.Target.X;
-                    enemy.Y = enemy.Target.Y;
-                    enemy.Cell = enemy.Target;
-                    budget -= distance;
-                    if (enemy.Cell == Map.Base)
-                    {
-                        break;
-                    }
-
-                    if (_flow.TryGetNext(enemy.Cell, out var next))
-                    {
-                        enemy.Target = next;
-                    }
-                    else
-                    {
-                        budget = 0f;
-                    }
-                }
-
-                if (enemy.Cell == Map.Base && enemy.Target == enemy.Cell)
-                {
+                    path.Sample(path.Length, out enemy.X, out enemy.Y, out enemy.DirX, out enemy.DirY);
                     Leak(i, enemy);
+                    continue;
                 }
+
+                path.Sample(enemy.Distance, out enemy.X, out enemy.Y, out enemy.DirX, out enemy.DirY);
             }
         }
 
@@ -370,27 +439,15 @@ namespace IronPerimeter.Core
             for (var i = 0; i < Enemies.Count; i++)
             {
                 var enemy = Enemies[i];
-                var dx = enemy.X - tower.Cell.X;
-                var dy = enemy.Y - tower.Cell.Y;
+                var dx = enemy.X - tower.X;
+                var dy = enemy.Y - tower.Y;
                 var distSq = dx * dx + dy * dy;
                 if (distSq > rangeSq || distSq < minSq)
                 {
                     continue;
                 }
 
-                float score;
-                if (tower.Mode == TargetMode.Strongest)
-                {
-                    score = enemy.Hp;
-                }
-                else
-                {
-                    var remaining = _flow.Distance(enemy.Target);
-                    var tx = enemy.Target.X - enemy.X;
-                    var ty = enemy.Target.Y - enemy.Y;
-                    score = -(remaining + (float)Math.Sqrt(tx * tx + ty * ty));
-                }
-
+                var score = tower.Mode == TargetMode.Strongest ? enemy.Hp : enemy.Distance;
                 if (score > bestScore)
                 {
                     bestScore = score;
@@ -406,44 +463,27 @@ namespace IronPerimeter.Core
             var stats = tower.Stats;
             if (!stats.IsLobbed)
             {
-                Emit(BattleEventType.TowerFired, tower.Id, target.Id, tower.Cell.X, tower.Cell.Y, target.X, target.Y);
+                Emit(BattleEventType.TowerFired, tower.Id, target.Id, tower.X, tower.Y, target.X, target.Y);
                 ApplyDamage(target, stats.Damage, stats.DamageType);
                 return;
             }
 
-            var dx = target.X - tower.Cell.X;
-            var dy = target.Y - tower.Cell.Y;
+            var dx = target.X - tower.X;
+            var dy = target.Y - tower.Y;
             var flight = (float)Math.Sqrt(dx * dx + dy * dy) / stats.ProjectileSpeed;
-            PredictPosition(target, flight, out var ix, out var iy);
+            var predicted = _paths[target.PathIndex].PositionAt(target.Distance + target.Stats.Speed * flight);
             _shells.Add(new Shell
             {
                 TowerId = tower.Id,
-                ImpactX = ix,
-                ImpactY = iy,
+                ImpactX = predicted.X,
+                ImpactY = predicted.Y,
                 TimeLeft = flight,
                 Damage = stats.Damage,
                 DamageType = stats.DamageType,
                 Splash = stats.SplashRadius,
             });
-            Emit(BattleEventType.ShellLaunched, tower.Id, (int)(flight * 1000f), tower.Cell.X, tower.Cell.Y, ix, iy);
-            Emit(BattleEventType.TowerFired, tower.Id, target.Id, tower.Cell.X, tower.Cell.Y, ix, iy);
-        }
-
-        private void PredictPosition(Enemy enemy, float seconds, out float x, out float y)
-        {
-            var dx = enemy.Target.X - enemy.X;
-            var dy = enemy.Target.Y - enemy.Y;
-            var distance = (float)Math.Sqrt(dx * dx + dy * dy);
-            if (distance < ArriveEpsilon)
-            {
-                x = enemy.X;
-                y = enemy.Y;
-                return;
-            }
-
-            var travel = Math.Min(distance, enemy.Stats.Speed * seconds);
-            x = enemy.X + dx / distance * travel;
-            y = enemy.Y + dy / distance * travel;
+            Emit(BattleEventType.ShellLaunched, tower.Id, (int)(flight * 1000f), tower.X, tower.Y, predicted.X, predicted.Y);
+            Emit(BattleEventType.TowerFired, tower.Id, target.Id, tower.X, tower.Y, predicted.X, predicted.Y);
         }
 
         private void AdvanceShells(float dt)
@@ -504,7 +544,7 @@ namespace IronPerimeter.Core
                 }
 
                 _clearPaid[w] = true;
-                var bonus = _level.Waves[w].ClearBonus;
+                var bonus = _stage.Waves[w].ClearBonus;
                 Economy.Earn(bonus);
                 Emit(BattleEventType.WaveCleared, w, bonus, 0f, 0f);
             }
@@ -521,20 +561,6 @@ namespace IronPerimeter.Core
             {
                 Phase = BattlePhase.Won;
                 Emit(BattleEventType.Won, 0, Stars, 0f, 0f);
-            }
-        }
-
-        private void FillEnemyCells()
-        {
-            _enemyCells.Clear();
-            for (var i = 0; i < Enemies.Count; i++)
-            {
-                var enemy = Enemies[i];
-                _enemyCells.Add(enemy.Cell);
-                if (enemy.Target != enemy.Cell)
-                {
-                    _enemyCells.Add(enemy.Target);
-                }
             }
         }
 

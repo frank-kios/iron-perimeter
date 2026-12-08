@@ -1,6 +1,6 @@
 namespace IronPerimeter.Core
 {
-    /// <summary>Static enemy stats. Distances are in grid cells, time in seconds.</summary>
+    /// <summary>Static enemy stats. Distances are in map units, time in seconds.</summary>
     public readonly struct EnemyStats
     {
         public readonly EnemyKind Kind;
@@ -21,10 +21,14 @@ namespace IronPerimeter.Core
         }
     }
 
-    /// <summary>Static tower stats. A tower with Damage 0 (the wall) only blocks the maze.</summary>
+    /// <summary>
+    /// Stats of one tower at one level (1-based). <see cref="Cost"/> is what the player pays to reach this level:
+    /// the build price at level 1, the upgrade price from the previous level above that.
+    /// </summary>
     public readonly struct TowerStats
     {
         public readonly TowerKind Kind;
+        public readonly int Level;
         public readonly int Cost;
         public readonly float Range;
         public readonly float MinRange;
@@ -36,6 +40,7 @@ namespace IronPerimeter.Core
 
         public TowerStats(
             TowerKind kind,
+            int level,
             int cost,
             float range,
             float minRange,
@@ -46,6 +51,7 @@ namespace IronPerimeter.Core
             float projectileSpeed)
         {
             Kind = kind;
+            Level = level;
             Cost = cost;
             Range = range;
             MinRange = minRange;
@@ -57,6 +63,8 @@ namespace IronPerimeter.Core
         }
 
         public bool CanShoot => Damage > 0f && FireInterval > 0f && Range > 0f;
+
+        public float DamagePerSecond => CanShoot ? Damage / FireInterval : 0f;
 
         /// <summary>True for projectiles that travel (mortar shells); false for instant hits.</summary>
         public bool IsLobbed => ProjectileSpeed > 0f;

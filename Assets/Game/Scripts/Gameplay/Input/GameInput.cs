@@ -12,15 +12,11 @@ namespace IronPerimeter.Gameplay
     public sealed class GameInput : MonoBehaviour
     {
         private readonly List<Gesture> _gestures = new List<Gesture>(8);
-        private readonly List<GridCoord> _route = new List<GridCoord>(64);
         private GameController _game;
         private GestureRecognizer _recognizer;
         private bool _ignorePress;
         private bool _hadPointer;
-        private bool _draggingGhost;
-        private GridCoord _routeCell = new GridCoord(-2, -2);
-        private int _routeMapVersion = -1;
-        private bool _routeShown;
+        private float _pickRadius = 60f;
 
         /// <summary>Set while a modal screen (pause, win, lose) is open.</summary>
         public bool Blocked { get; set; }
@@ -32,10 +28,18 @@ namespace IronPerimeter.Gameplay
             Input.multiTouchEnabled = true;
             var dpi = Screen.dpi > 0f ? Screen.dpi : 160f;
             _recognizer = new GestureRecognizer(Mathf.Max(14f, dpi * 0.07f));
+            _pickRadius = Mathf.Max(56f, dpi * 0.32f);
         }
 
         private void Update()
         {
+            if (!_game.InBattle)
+            {
+                _hadPointer = false;
+                _ignorePress = false;
+                return;
+            }
+
             var rig = _game.CameraRig;
             var count = Sample(out var p0, out var p1);
 
@@ -69,86 +73,31 @@ namespace IronPerimeter.Gameplay
 
         private void LateUpdate()
         {
+            if (!_game.InBattle)
+            {
+                return;
+            }
+
             var session = _game.Session;
             session.Validate();
             var overlay = _game.Overlay;
-            var battle = _game.Battle;
-
-            switch (session.Mode)
+            if (session.Mode == SessionMode.Idle || session.Slot < 0)
             {
-                case SessionMode.Placing:
-                    if (!session.HasGhost)
-                    {
-                        overlay.HideGhost();
-                        overlay.HideRange();
-                        HideRoute();
-                        break;
-                    }
-
-                    var validity = session.GhostValidity;
-                    var stats = battle.Balance.Tower(session.PlacingKind);
-                    overlay.ShowGhost(session.PlacingKind, session.Cell, validity == PlacementResult.Ok);
-                    if (stats.CanShoot)
-                    {
-                        overlay.ShowRange(session.Cell, stats.Range, stats.MinRange);
-                    }
-                    else
-                    {
-                        overlay.HideRange();
-                    }
-
-                    UpdateRoute(session.Cell, validity != PlacementResult.BlocksPath && validity != PlacementResult.NotBuildable);
-                    break;
-                case SessionMode.TowerSelected:
-                    overlay.HideGhost();
-                    HideRoute();
-                    var tower = session.SelectedTower;
-                    if (tower != null && tower.Stats.CanShoot)
-                    {
-                        overlay.ShowRange(tower.Cell, tower.Stats.Range, tower.Stats.MinRange);
-                    }
-                    else
-                    {
-                        overlay.HideRange();
-                    }
-
-                    break;
-                default:
-                    overlay.HideGhost();
-                    overlay.HideRange();
-                    HideRoute();
-                    break;
-            }
-        }
-
-        private void UpdateRoute(GridCoord cell, bool show)
-        {
-            if (!show)
-            {
-                HideRoute();
+                overlay.HideSelection();
+                overlay.HideRange();
                 return;
             }
 
-            var version = _game.Battle.Map.Version;
-            if (_routeShown && cell == _routeCell && version == _routeMapVersion)
+            var slot = _game.Battle.Slots[session.Slot];
+            overlay.ShowSelection(slot.X, slot.Y);
+            var tower = session.SelectedTower;
+            if (tower != null && tower.Stats.CanShoot)
             {
-                return;
+                overlay.ShowRange(tower.X, tower.Y, tower.Stats.Range, tower.Stats.MinRange);
             }
-
-            _routeCell = cell;
-            _routeMapVersion = version;
-            _route.Clear();
-            _game.Battle.PreviewRoute(0, cell, _route);
-            _game.Overlay.ShowRoute(_route);
-            _routeShown = true;
-        }
-
-        private void HideRoute()
-        {
-            if (_routeShown)
+            else
             {
-                _game.Overlay.HideRoute();
-                _routeShown = false;
+                overlay.HideRange();
             }
         }
 
@@ -159,32 +108,10 @@ namespace IronPerimeter.Gameplay
             switch (gesture.Type)
             {
                 case GestureType.Tap:
-                    if (rig.TryScreenToCell(new Vector2(gesture.X, gesture.Y), out var cell))
-                    {
-                        session.TapCell(cell);
-                    }
-                    else if (session.Mode == SessionMode.TowerSelected)
-                    {
-                        session.Cancel();
-                    }
-
-                    break;
-                case GestureType.DragStart:
-                    _draggingGhost = session.Mode == SessionMode.Placing;
+                    session.TapSlot(PickSlot(new Vector2(gesture.X, gesture.Y)));
                     break;
                 case GestureType.Drag:
-                    if (_draggingGhost)
-                    {
-                        MoveGhostTo(new Vector2(gesture.X, gesture.Y));
-                    }
-                    else
-                    {
-                        PanByScreen(gesture.DX, gesture.DY);
-                    }
-
-                    break;
-                case GestureType.DragEnd:
-                    _draggingGhost = false;
+                    PanByScreen(gesture.DX, gesture.DY);
                     break;
                 case GestureType.Pinch:
                     rig.ZoomBy(gesture.Scale);
@@ -193,15 +120,29 @@ namespace IronPerimeter.Gameplay
             }
         }
 
-        private void MoveGhostTo(Vector2 finger)
+        /// <summary>Nearest build slot to a screen position within a finger-sized radius, or -1.</summary>
+        private int PickSlot(Vector2 screen)
         {
-            // The ghost sits above the fingertip so the finger never hides the target cell.
-            var dpi = Screen.dpi > 0f ? Screen.dpi : 160f;
-            var offset = new Vector2(0f, dpi * 0.45f);
-            if (_game.CameraRig.TryScreenToCell(finger + offset, out var cell))
+            var rig = _game.CameraRig;
+            if (!rig.Camera.pixelRect.Contains(screen))
             {
-                _game.Session.SetGhost(cell);
+                return -1;
             }
+
+            var best = -1;
+            var bestDistance = _pickRadius;
+            var slots = _game.Battle.Slots;
+            for (var i = 0; i < slots.Count; i++)
+            {
+                var distance = Vector2.Distance(screen, rig.MapToScreen(new Vec2(slots[i].X, slots[i].Y)));
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = i;
+                }
+            }
+
+            return best;
         }
 
         private void PanByScreen(float dx, float dy)

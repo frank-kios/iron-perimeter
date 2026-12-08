@@ -1,7 +1,8 @@
 # AGENTS.md - rules for AI agents working on Iron Perimeter
 
 Iron Perimeter: portrait-first (landscape supported) 3D mobile tower defense, modern-military theme,
-stage-based campaign, player-built maze (towers and walls shape the enemy path). Android only for now.
+stage-based campaign: fixed enemy road per stage, towers only on predefined build pads (build / upgrade / change type / sell).
+Android only for now. Design summary: `docs/GAME_DESIGN.md`.
 Solo developer, zero budget, AI agents write everything. Product plan lives outside this repo (Thai);
 the architecture and gameplay rules below are the engineering summary.
 
@@ -20,8 +21,8 @@ the architecture and gameplay rules below are the engineering summary.
 
 ```
 Assets/Game/
-  Scripts/Core/       IronPerimeter.Core      PURE C# (noEngineReferences). Grid, pathfinding, validation, waves, economy,
-                                              battle sim, camera fit, gesture recognizer, build-session state machine.
+  Scripts/Core/       IronPerimeter.Core      PURE C# (noEngineReferences). Stages, enemy paths, build slots, waves, economy,
+                                              battle sim, campaign progress, camera fit, gesture recognizer, slot-session state machine.
   Scripts/Gameplay/   IronPerimeter.Gameplay  MonoBehaviours: data (SOs), art, views, camera, input (Input/), uGUI built in code (UI/).
   Scripts/Editor/     IronPerimeter.Editor    Editor-only tools (build script). Editor platform only.
   Tests/EditMode/     IronPerimeter.Tests.EditMode   Editor tests. Pure-logic tests go in Tests/EditMode/Core/.
@@ -44,13 +45,15 @@ Dependency direction: Gameplay -> Core. Never Core -> Gameplay. Tests -> anythin
 
 ## Architecture rules (from the plan, adapted to Unity)
 
-- **Logic in Core, views in Gameplay.** Grid state, flow field (BFS from base, 4-directional), path-blocking
-  validation, wave state machine, economy are plain C# classes/structs with EditMode tests.
+- **Logic in Core, views in Gameplay.** Stage definitions, enemy paths (waypoint polylines), build slots, wave state machine,
+  economy, upgrade/swap/sell rules and campaign progress are plain C# classes/structs with EditMode tests.
   MonoBehaviours only read Core state and render it.
-- **Path-blocking validation** is a pure function: simulate the new blocked cell; BFS from base must reach every
-  spawn and every cell currently occupied by a ground enemy. Reject otherwise with a reason enum.
-- **Data-driven**: tower/enemy/wave/level stats in ScriptableObjects (Gameplay/Data assembly when added) that
-  convert to plain Core structs. No stats hard-coded in MonoBehaviours.
+- **Fixed roads, fixed pads.** Enemies follow `EnemyPath` by travelled distance (no flow field, no BFS, no path-blocking, no walls).
+  Towers exist only in `Battle.Slots`; `StageDef.Validate()` rejects pads on the road, overlapping pads and paths outside the map.
+- **Tower levels are data**: `BalanceData.Tower(kind, level)`; `TowerStats.Cost` is the price to reach that level. Sell and swap refund
+  `SellRefundRate` (70%) of `Tower.Invested`. Do not hard-code these numbers in UI or views.
+- **Data-driven**: tower/enemy/wave/stage stats in ScriptableObjects (`Gameplay/Data`) that
+  convert to plain Core structs; the assets are generated from Core defaults by `tools/gen-data` (edit `StageLibrary` / `BalanceData`, then regenerate). No stats hard-coded in MonoBehaviours.
 - **Object pooling** for enemies, projectiles, VFX, damage numbers. No `Instantiate`/`Destroy` during a wave.
 - **Centralised updates**: one manager iterates all enemies/towers; no `Update()` per enemy.
 - **No per-frame allocations** in hot paths: no LINQ, no `new` collections, no string building, no boxing,
@@ -60,8 +63,8 @@ Dependency direction: Gameplay -> Core. Never Core -> Gameplay. Tests -> anythin
 - **Art**: placeholder/procedural low-poly, flat colors. Every third-party file must be listed in
   `ASSET_LICENSES.md` (source URL, license, date) in the same PR. No unlicensed or unclear assets.
 - **Touch UX**: targets >= 48 dp, ghost offset above the finger, UI vs world input separated, respect
-  `Screen.safeArea`, adapt layout when `Screen.width/height` change (portrait: map top + build bar bottom;
-  landscape: build bar on the right).
+  `Screen.safeArea`, adapt layout when `Screen.width/height` change (portrait: map top + action panel bottom;
+  landscape: action panel on the right; stage select is a scrollable card grid with 2 / 3 columns).
 
 ## Unity API pitfalls for agents (read before writing C#)
 
@@ -126,7 +129,7 @@ see `docs/PIPELINE.md`. When Unity cannot run, rely on the license-free checks a
 
 ## Workflow rules
 
-- Small PRs (one concern each): M0 pipeline, M1 core logic, M1 gameplay, M1 UI, ...
+- Small PRs (one concern each): pipeline, core logic, gameplay, UI, docs, ...
 - Branch names: `cursor/<topic>-<suffix>`; never push to `main` directly after bootstrap.
 - Every PR states what was verified (which of the commands above) and what was not.
 - Do not commit: `Library/`, `Temp/`, `Builds/`, `*.apk`, `*.aab`, keystores, `*.ulf`, `*.alf`, secrets.

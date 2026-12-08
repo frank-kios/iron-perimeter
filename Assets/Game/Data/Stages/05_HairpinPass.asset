@@ -1,0 +1,159 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8f42a3352bb469b24eb509c854797b5, type: 3}
+  m_Name: 05_HairpinPass
+  m_EditorClassIdentifier: 
+  stageName: Hairpin Pass
+  width: 9
+  height: 14
+  paths:
+  - points:
+    - {x: 1, y: 13}
+    - {x: 1, y: 12}
+    - {x: 7, y: 12}
+    - {x: 7, y: 10}
+    - {x: 1, y: 10}
+    - {x: 1, y: 8}
+    - {x: 7, y: 8}
+    - {x: 7, y: 6}
+    - {x: 1, y: 6}
+    - {x: 1, y: 4}
+    - {x: 7, y: 4}
+    - {x: 7, y: 2}
+    - {x: 4, y: 2}
+    - {x: 4, y: 0}
+  slots:
+  - {x: 3.5, y: 9}
+  - {x: 3.5, y: 5}
+  - {x: 4.5, y: 11}
+  - {x: 4.5, y: 3}
+  - {x: 4.5, y: 7}
+  - {x: 3, y: 11}
+  - {x: 2.5, y: 7}
+  startGold: 250
+  startLives: 20
+  interWaveDelay: 16
+  enemyHpScale: 1.9
+  waves:
+  - clearBonus: 15
+    groups:
+    - kind: 0
+      count: 7
+      interval: 0.95
+      delay: 0
+      spawnIndex: 0
+  - clearBonus: 20
+    groups:
+    - kind: 0
+      count: 8
+      interval: 0.9
+      delay: 0
+      spawnIndex: 0
+  - clearBonus: 25
+    groups:
+    - kind: 0
+      count: 9
+      interval: 0.84999996
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 4
+      interval: 0.75
+      delay: 3
+      spawnIndex: 0
+  - clearBonus: 30
+    groups:
+    - kind: 0
+      count: 10
+      interval: 0.79999995
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 5
+      interval: 0.725
+      delay: 3
+      spawnIndex: 0
+  - clearBonus: 35
+    groups:
+    - kind: 0
+      count: 12
+      interval: 0.75
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 6
+      interval: 0.7
+      delay: 3
+      spawnIndex: 0
+    - kind: 2
+      count: 3
+      interval: 2.65
+      delay: 2
+      spawnIndex: 0
+  - clearBonus: 40
+    groups:
+    - kind: 0
+      count: 13
+      interval: 0.7
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 7
+      interval: 0.675
+      delay: 3
+      spawnIndex: 0
+  - clearBonus: 45
+    groups:
+    - kind: 0
+      count: 14
+      interval: 0.65
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 8
+      interval: 0.65
+      delay: 3
+      spawnIndex: 0
+    - kind: 2
+      count: 3
+      interval: 2.475
+      delay: 2
+      spawnIndex: 0
+  - clearBonus: 50
+    groups:
+    - kind: 0
+      count: 15
+      interval: 0.6
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 8
+      interval: 0.625
+      delay: 3
+      spawnIndex: 0
+  - clearBonus: 0
+    groups:
+    - kind: 0
+      count: 16
+      interval: 0.54999995
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 9
+      interval: 0.6
+      delay: 3
+      spawnIndex: 0
+    - kind: 2
+      count: 4
+      interval: 2.3
+      delay: 2
+      spawnIndex: 0

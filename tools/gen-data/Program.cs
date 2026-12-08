@@ -21,27 +21,33 @@ internal static class Program
         Directory.SetCurrentDirectory(root);
 
         var balance = BalanceData.CreateDefault();
-        var level = LevelDef.CreateOutpostAlpha();
+        var stages = StageLibrary.CreateDefaults();
 
         var towerPaths = new List<string>();
         foreach (TowerKind kind in Enum.GetValues(typeof(TowerKind)))
         {
-            var s = balance.Tower(kind);
             var path = DataDir + "/Towers/" + kind + ".asset";
             towerPaths.Add(path);
+            var levels = new StringBuilder("  levels:\n");
+            for (var level = 1; level <= balance.MaxLevel; level++)
+            {
+                var s = balance.Tower(kind, level);
+                levels.Append("  - cost: ").Append(s.Cost.ToString(CultureInfo.InvariantCulture)).Append('\n');
+                levels.Append("    range: ").Append(N(s.Range)).Append('\n');
+                levels.Append("    minRange: ").Append(N(s.MinRange)).Append('\n');
+                levels.Append("    fireInterval: ").Append(N(s.FireInterval)).Append('\n');
+                levels.Append("    damage: ").Append(N(s.Damage)).Append('\n');
+                levels.Append("    damageType: ").Append((int)s.DamageType).Append('\n');
+                levels.Append("    splashRadius: ").Append(N(s.SplashRadius)).Append('\n');
+                levels.Append("    projectileSpeed: ").Append(N(s.ProjectileSpeed)).Append('\n');
+            }
+
             Add(path, "TowerData", kind.ToString(), new[]
             {
                 F("kind", (int)kind),
                 F("displayName", DisplayName(kind)),
-                F("cost", s.Cost),
-                F("range", s.Range),
-                F("minRange", s.MinRange),
-                F("fireInterval", s.FireInterval),
-                F("damage", s.Damage),
-                F("damageType", (int)s.DamageType),
-                F("splashRadius", s.SplashRadius),
-                F("projectileSpeed", s.ProjectileSpeed),
                 C("color", TowerColor(kind)),
+                levels.ToString().TrimEnd('\n'),
             });
         }
 
@@ -64,47 +70,22 @@ internal static class Program
             });
         }
 
-        var levelPath = DataDir + "/Levels/OutpostAlpha.asset";
-        var levelFields = new List<string>
+        var stagePaths = new List<string>();
+        for (var i = 0; i < stages.Length; i++)
         {
-            F("levelName", level.Name),
-            L("rows", level.Rows),
-            F("startGold", level.StartGold),
-            F("startLives", level.StartLives),
-            F("interWaveDelay", level.InterWaveDelay),
-        };
-        var waves = new StringBuilder();
-        if (level.Waves.Length == 0)
-        {
-            waves.Append("  waves: []\n");
+            var stage = stages[i];
+            var fileName = (i + 1).ToString("00", CultureInfo.InvariantCulture) + "_" + FileSafe(stage.Name);
+            var stagePath = DataDir + "/Stages/" + fileName + ".asset";
+            stagePaths.Add(stagePath);
+            Add(stagePath, "StageData", fileName, StageFields(stage));
         }
-        else
-        {
-            waves.Append("  waves:\n");
-            foreach (var wave in level.Waves)
-            {
-                waves.Append("  - clearBonus: ").Append(wave.ClearBonus.ToString(CultureInfo.InvariantCulture)).Append('\n');
-                waves.Append("    groups:\n");
-                foreach (var g in wave.Groups)
-                {
-                    waves.Append("    - kind: ").Append((int)g.Kind).Append('\n');
-                    waves.Append("      count: ").Append(g.Count).Append('\n');
-                    waves.Append("      interval: ").Append(N(g.Interval)).Append('\n');
-                    waves.Append("      delay: ").Append(N(g.Delay)).Append('\n');
-                    waves.Append("      spawnIndex: ").Append(g.SpawnIndex).Append('\n');
-                }
-            }
-        }
-
-        levelFields.Add(waves.ToString().TrimEnd('\n'));
-        Add(levelPath, "LevelData", "OutpostAlpha", levelFields.ToArray());
 
         var catalogFields = new List<string>
         {
             F("sellRefundRate", balance.SellRefundRate),
             R("towers", towerPaths),
             R("enemies", enemyPaths),
-            R("levels", new List<string> { levelPath }),
+            R("stages", stagePaths),
         };
         Add(ResourcesDir + "/GameCatalog.asset", "GameCatalog", "GameCatalog", catalogFields.ToArray());
 
@@ -244,6 +225,68 @@ internal static class Program
         return dir.FullName;
     }
 
+    private static string[] StageFields(StageDef stage)
+    {
+        var paths = new StringBuilder("  paths:\n");
+        foreach (var path in stage.Paths)
+        {
+            paths.Append("  - points:\n");
+            foreach (var p in path)
+            {
+                paths.Append("    - {x: ").Append(N(p.X)).Append(", y: ").Append(N(p.Y)).Append("}\n");
+            }
+        }
+
+        var slots = new StringBuilder("  slots:\n");
+        foreach (var p in stage.Slots)
+        {
+            slots.Append("  - {x: ").Append(N(p.X)).Append(", y: ").Append(N(p.Y)).Append("}\n");
+        }
+
+        var waves = new StringBuilder("  waves:\n");
+        foreach (var wave in stage.Waves)
+        {
+            waves.Append("  - clearBonus: ").Append(wave.ClearBonus.ToString(CultureInfo.InvariantCulture)).Append('\n');
+            waves.Append("    groups:\n");
+            foreach (var g in wave.Groups)
+            {
+                waves.Append("    - kind: ").Append((int)g.Kind).Append('\n');
+                waves.Append("      count: ").Append(g.Count).Append('\n');
+                waves.Append("      interval: ").Append(N(g.Interval)).Append('\n');
+                waves.Append("      delay: ").Append(N(g.Delay)).Append('\n');
+                waves.Append("      spawnIndex: ").Append(g.SpawnIndex).Append('\n');
+            }
+        }
+
+        return new[]
+        {
+            F("stageName", stage.Name),
+            F("width", stage.Width),
+            F("height", stage.Height),
+            paths.ToString().TrimEnd('\n'),
+            slots.ToString().TrimEnd('\n'),
+            F("startGold", stage.StartGold),
+            F("startLives", stage.StartLives),
+            F("interWaveDelay", stage.InterWaveDelay),
+            F("enemyHpScale", stage.EnemyHpScale),
+            waves.ToString().TrimEnd('\n'),
+        };
+    }
+
+    private static string FileSafe(string name)
+    {
+        var sb = new StringBuilder();
+        foreach (var c in name)
+        {
+            if (char.IsLetterOrDigit(c))
+            {
+                sb.Append(c);
+            }
+        }
+
+        return sb.ToString();
+    }
+
     private static string DisplayName(TowerKind kind)
     {
         switch (kind)
@@ -251,7 +294,7 @@ internal static class Program
             case TowerKind.MachineGun: return "Machine Gun";
             case TowerKind.Sniper: return "Sniper";
             case TowerKind.Mortar: return "Mortar";
-            default: return "Wall";
+            default: return kind.ToString();
         }
     }
 
