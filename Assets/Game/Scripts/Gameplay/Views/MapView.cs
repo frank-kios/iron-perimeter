@@ -5,132 +5,167 @@ using UnityEngine;
 namespace IronPerimeter.Gameplay
 {
     /// <summary>
-    /// Static terrain of one stage: checkerboard ground, the visible enemy road with direction chevrons, spawn and
-    /// base markers, build-slot pads and scattered decoration. Ground, road and chevrons are merged meshes.
+    /// Static board of one stage, drawn as a flat top-down 2D map: checkerboard ground, the enemy road (with outline and
+    /// direction arrows), spawn and base markers, build-slot pads and flat decoration. Everything is merged into one
+    /// unlit, shadow-less mesh per colour; there is no terrain relief. Towers and enemies are the only 3D objects.
     /// </summary>
     public sealed class MapView : MonoBehaviour
     {
         public const float RoadWidth = 0.9f;
+        public const float PadRadius = 0.46f;
+
         private const float ChevronSpacing = 1.6f;
 
-        private readonly List<Transform> _pads = new List<Transform>();
+        // Layer heights only decide which flat shape is drawn on top of which.
+        private const float YFrame = -0.04f;
+        private const float YGround = 0f;
+        private const float YRoadOutline = 0.02f;
+        private const float YRoad = 0.03f;
+        private const float YDecor = 0.035f;
+        private const float YChevron = 0.045f;
+        private const float YMarker = 0.05f;
+        private const float YMarkerTop = 0.06f;
+        private const float YPad = 0.05f;
+        private const float YPadInner = 0.06f;
+        private const float YPadMark = 0.07f;
 
-        public IReadOnlyList<Transform> Pads => _pads;
+        private readonly List<KeyValuePair<Color, FlatMeshBuilder>> _layers = new List<KeyValuePair<Color, FlatMeshBuilder>>();
+        private PlaceholderArt _art;
+        private GridSpace _space;
 
         public void Build(Battle battle, GridSpace space, PlaceholderArt art)
         {
+            _art = art;
+            _space = space;
             var stage = battle.Stage;
-            BuildGround(stage, space, art);
-            BuildRoads(battle, space, art);
-            BuildMarkers(battle, space, art);
 
-            foreach (var slot in battle.Slots)
-            {
-                _pads.Add(art.BuildSlotPad(transform, space.ToWorld(slot.X, slot.Y)));
-            }
-
-            BuildDecor(battle, space, art);
-
-            var frame = art.Materials.Lit(new Color(0.18f, 0.2f, 0.16f));
-            art.Part(transform, MeshLibrary.Cube, frame, new Vector3(0f, -0.08f, 0f), new Vector3(stage.Width + 1f, 0.06f, stage.Height + 1f), Vector3.zero);
+            BuildGround(stage);
+            BuildRoads(battle);
+            BuildMarkers(battle);
+            BuildPads(battle);
+            BuildDecor(battle);
+            Flush();
         }
 
-        private void BuildGround(StageDef stage, GridSpace space, PlaceholderArt art)
+        /// <summary>One builder per colour; the same colour always returns the same builder.</summary>
+        private FlatMeshBuilder Layer(Color color)
         {
-            var light = new List<CombineInstance>();
-            var dark = new List<CombineInstance>();
+            foreach (var pair in _layers)
+            {
+                if (pair.Key == color)
+                {
+                    return pair.Value;
+                }
+            }
+
+            var builder = new FlatMeshBuilder();
+            _layers.Add(new KeyValuePair<Color, FlatMeshBuilder>(color, builder));
+            return builder;
+        }
+
+        private void BuildGround(StageDef stage)
+        {
+            var frame = Layer(new Color(0.12f, 0.15f, 0.11f));
+            frame.AddQuad(0f, 0f, stage.Width + 1f, stage.Height + 1f, 0f, YFrame);
+
+            var light = Layer(new Color(0.36f, 0.43f, 0.27f));
+            var dark = Layer(new Color(0.33f, 0.4f, 0.25f));
             for (var y = 0; y < stage.Height; y++)
             {
                 for (var x = 0; x < stage.Width; x++)
                 {
-                    var center = space.ToWorld(x + 0.5f, y + 0.5f);
-                    var instance = new CombineInstance
-                    {
-                        mesh = MeshLibrary.Cube,
-                        transform = Matrix4x4.TRS(center + new Vector3(0f, -0.05f, 0f), Quaternion.identity, new Vector3(0.98f, 0.1f, 0.98f)),
-                    };
-                    ((x + y) % 2 == 0 ? light : dark).Add(instance);
+                    var center = _space.ToWorld(x + 0.5f, y + 0.5f);
+                    ((x + y) % 2 == 0 ? light : dark).AddQuad(center.x, center.z, 1f, 1f, 0f, YGround);
                 }
             }
-
-            AddMerged("Ground A", light, art.Materials.Lit(new Color(0.36f, 0.43f, 0.27f)));
-            AddMerged("Ground B", dark, art.Materials.Lit(new Color(0.32f, 0.39f, 0.24f)));
         }
 
-        private void BuildRoads(Battle battle, GridSpace space, PlaceholderArt art)
+        private void BuildRoads(Battle battle)
         {
-            var road = new List<CombineInstance>();
-            var chevrons = new List<CombineInstance>();
+            var outline = Layer(new Color(0.34f, 0.27f, 0.16f));
+            var road = Layer(new Color(0.66f, 0.55f, 0.36f));
+            var arrows = Layer(new Color(0.9f, 0.82f, 0.55f));
             foreach (var path in battle.Paths)
             {
                 for (var i = 0; i < path.PointCount; i++)
                 {
-                    var p = space.ToWorld(path.Point(i), 0.012f);
-                    road.Add(new CombineInstance
-                    {
-                        mesh = MeshLibrary.Cylinder,
-                        transform = Matrix4x4.TRS(p, Quaternion.identity, new Vector3(RoadWidth, 0.012f, RoadWidth)),
-                    });
+                    var p = _space.ToWorld(path.Point(i));
+                    outline.AddDisc(p.x, p.z, RoadWidth * 0.5f + 0.08f, YRoadOutline);
+                    road.AddDisc(p.x, p.z, RoadWidth * 0.5f, YRoad);
                     if (i == 0)
                     {
                         continue;
                     }
 
-                    var a = space.ToWorld(path.Point(i - 1), 0.012f);
-                    var delta = p - a;
-                    var length = delta.magnitude;
-                    road.Add(new CombineInstance
-                    {
-                        mesh = MeshLibrary.Cube,
-                        transform = Matrix4x4.TRS((a + p) * 0.5f, Quaternion.LookRotation(delta / length), new Vector3(RoadWidth, 0.024f, length)),
-                    });
+                    var a = _space.ToWorld(path.Point(i - 1));
+                    outline.AddSegment(a.x, a.z, p.x, p.z, RoadWidth + 0.16f, YRoadOutline);
+                    road.AddSegment(a.x, a.z, p.x, p.z, RoadWidth, YRoad);
                 }
 
                 for (var d = ChevronSpacing * 0.5f; d < path.Length - 0.3f; d += ChevronSpacing)
                 {
                     path.Sample(d, out var x, out var y, out var dx, out var dy);
-                    var center = space.ToWorld(x, y, 0.03f);
-                    var rotation = Quaternion.LookRotation(new Vector3(dx, 0f, dy));
-                    chevrons.Add(Chevron(center, rotation, 1f));
-                    chevrons.Add(Chevron(center, rotation, -1f));
+                    var c = _space.ToWorld(x, y);
+                    var yaw = Mathf.Atan2(dx, dy) * Mathf.Rad2Deg;
+                    // A ">" made of two short bars angled back from the heading.
+                    AddBar(arrows, c, yaw, -1f);
+                    AddBar(arrows, c, yaw, 1f);
                 }
             }
-
-            AddMerged("Road", road, art.Materials.Lit(new Color(0.62f, 0.52f, 0.34f)));
-            AddMerged("Road Arrows", chevrons, art.Materials.Unlit(new Color(0.9f, 0.82f, 0.55f)));
         }
 
-        private static CombineInstance Chevron(Vector3 center, Quaternion heading, float side)
+        private static void AddBar(FlatMeshBuilder arrows, Vector3 center, float yaw, float side)
         {
-            // Two short bars forming a ">" that points along the road.
-            return new CombineInstance
-            {
-                mesh = MeshLibrary.Cube,
-                transform = Matrix4x4.TRS(
-                    center + heading * new Vector3(side * 0.1f, 0f, 0f),
-                    heading * Quaternion.Euler(0f, -side * 45f, 0f),
-                    new Vector3(0.06f, 0.012f, 0.28f)),
-            };
+            var rad = yaw * Mathf.Deg2Rad;
+            var ox = Mathf.Cos(rad) * side * 0.1f;
+            var oz = -Mathf.Sin(rad) * side * 0.1f;
+            arrows.AddQuad(center.x + ox, center.z + oz, 0.07f, 0.3f, yaw - side * 45f, YChevron);
         }
 
-        private void BuildMarkers(Battle battle, GridSpace space, PlaceholderArt art)
+        private void BuildMarkers(Battle battle)
         {
+            var spawnDisc = Layer(new Color(0.75f, 0.2f, 0.18f));
+            var gate = Layer(new Color(0.22f, 0.22f, 0.22f));
+            var baseDisc = Layer(new Color(0.2f, 0.45f, 0.75f));
+            var baseBlock = Layer(new Color(0.78f, 0.82f, 0.8f));
+            var flag = Layer(new Color(0.95f, 0.95f, 0.95f));
             foreach (var path in battle.Paths)
             {
-                art.BuildSpawn(transform, space.ToWorld(path.Start), HeadingOf(path, 0f));
-                art.BuildBase(transform, space.ToWorld(path.End), HeadingOf(path, path.Length));
+                var s = _space.ToWorld(path.Start);
+                var sYaw = HeadingOf(path, 0f);
+                var sRad = sYaw * Mathf.Deg2Rad;
+                spawnDisc.AddDisc(s.x, s.z, 0.52f, YMarker);
+                gate.AddQuad(s.x - Mathf.Sin(sRad) * 0.46f, s.z - Mathf.Cos(sRad) * 0.46f, 1.05f, 0.14f, sYaw, YMarkerTop);
+
+                var b = _space.ToWorld(path.End);
+                baseDisc.AddDisc(b.x, b.z, 0.58f, YMarker);
+                baseBlock.AddQuad(b.x, b.z, 0.56f, 0.56f, HeadingOf(path, path.Length), YMarkerTop);
+                flag.AddQuad(b.x, b.z, 0.12f, 0.34f, 0f, YMarkerTop + 0.01f);
+                flag.AddQuad(b.x, b.z, 0.34f, 0.12f, 0f, YMarkerTop + 0.01f);
             }
         }
 
-        private static float HeadingOf(EnemyPath path, float distance)
+        private void BuildPads(Battle battle)
         {
-            path.Sample(distance, out _, out _, out var dx, out var dy);
-            return Mathf.Atan2(dx, dy) * Mathf.Rad2Deg;
+            var rim = Layer(new Color(0.46f, 0.47f, 0.43f));
+            var inner = Layer(new Color(0.27f, 0.29f, 0.27f));
+            var mark = Layer(new Color(0.95f, 0.85f, 0.3f));
+            foreach (var slot in battle.Slots)
+            {
+                var c = _space.ToWorld(slot.X, slot.Y);
+                rim.AddDisc(c.x, c.z, PadRadius, YPad, 24);
+                inner.AddDisc(c.x, c.z, PadRadius * 0.8f, YPadInner, 24);
+                mark.AddQuad(c.x, c.z, 0.07f, 0.34f, 0f, YPadMark);
+                mark.AddQuad(c.x, c.z, 0.34f, 0.07f, 0f, YPadMark);
+            }
         }
 
-        private void BuildDecor(Battle battle, GridSpace space, PlaceholderArt art)
+        private void BuildDecor(Battle battle)
         {
             var stage = battle.Stage;
+            var rock = Layer(new Color(0.4f, 0.4f, 0.37f));
+            var rockTop = Layer(new Color(0.5f, 0.5f, 0.46f));
+            var bush = Layer(new Color(0.24f, 0.33f, 0.19f));
             for (var y = 0; y < stage.Height; y++)
             {
                 for (var x = 0; x < stage.Width; x++)
@@ -149,9 +184,26 @@ namespace IronPerimeter.Gameplay
                         continue;
                     }
 
-                    art.BuildRock(transform, seed, space.ToWorld(point), 0.55f + ((seed >> 5) & 0x7) * 0.05f);
+                    var c = _space.ToWorld(point);
+                    var size = 0.22f + ((seed >> 5) & 0x7) * 0.03f;
+                    var yaw = (seed & 0xFF) / 255f * 180f;
+                    if (((seed >> 27) & 1) == 0)
+                    {
+                        rock.AddEllipse(c.x, c.z, size * 1.2f, size, yaw, YDecor, 12);
+                        rockTop.AddEllipse(c.x - 0.04f, c.z + 0.04f, size * 0.6f, size * 0.5f, yaw, YDecor + 0.005f, 12);
+                    }
+                    else
+                    {
+                        bush.AddDisc(c.x, c.z, size * 1.2f, YDecor, 14);
+                    }
                 }
             }
+        }
+
+        private static float HeadingOf(EnemyPath path, float distance)
+        {
+            path.Sample(distance, out _, out _, out var dx, out var dy);
+            return Mathf.Atan2(dx, dy) * Mathf.Rad2Deg;
         }
 
         private static bool IsClear(Battle battle, Vec2 point)
@@ -175,22 +227,26 @@ namespace IronPerimeter.Gameplay
             return true;
         }
 
-        private void AddMerged(string objectName, List<CombineInstance> parts, Material material)
+        private void Flush()
         {
-            if (parts.Count == 0)
+            var index = 0;
+            foreach (var pair in _layers)
             {
-                return;
+                if (pair.Value.IsEmpty)
+                {
+                    continue;
+                }
+
+                var go = new GameObject("Board " + index++);
+                go.transform.SetParent(transform, false);
+                go.AddComponent<MeshFilter>().sharedMesh = pair.Value.ToMesh(go.name);
+                var renderer = go.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = _art.Materials.Flat(pair.Key);
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
             }
 
-            var mesh = new Mesh { name = objectName, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-            mesh.CombineMeshes(parts.ToArray(), true, true);
-            var go = new GameObject(objectName);
-            go.transform.SetParent(transform, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = go.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
+            _layers.Clear();
         }
     }
 }

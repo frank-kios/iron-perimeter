@@ -4,7 +4,8 @@ using UnityEngine;
 namespace IronPerimeter.Gameplay
 {
     /// <summary>
-    /// Procedural low-poly placeholder models composed from primitive meshes with shared flat-colour materials.
+    /// Procedural low-poly placeholder models (towers, enemies) composed from primitive meshes with shared flat-colour materials.
+    /// The board itself is flat 2D and built by <see cref="MapView"/>.
     /// Models face local +Z. All numbers are in grid cells. No third-party assets.
     /// </summary>
     public sealed class PlaceholderArt
@@ -129,49 +130,6 @@ namespace IronPerimeter.Gameplay
             }
 
             return pips;
-        }
-
-        /// <summary>Concrete pad that marks a build slot.</summary>
-        public Transform BuildSlotPad(Transform parent, Vector3 center)
-        {
-            var pad = new GameObject("Slot Pad").transform;
-            pad.SetParent(parent, false);
-            pad.position = center;
-            Part(pad, MeshLibrary.Cylinder, _materials.Lit(new Color(0.46f, 0.47f, 0.43f)), new Vector3(0f, 0.025f, 0f), new Vector3(0.92f, 0.025f, 0.92f), Vector3.zero);
-            Part(pad, MeshLibrary.Cylinder, _materials.Lit(new Color(0.3f, 0.32f, 0.3f)), new Vector3(0f, 0.055f, 0f), new Vector3(0.74f, 0.012f, 0.74f), Vector3.zero);
-            Part(pad, MeshLibrary.Cube, _materials.Unlit(new Color(0.95f, 0.85f, 0.3f)), new Vector3(0f, 0.065f, 0f), new Vector3(0.36f, 0.01f, 0.07f), Vector3.zero);
-            Part(pad, MeshLibrary.Cube, _materials.Unlit(new Color(0.95f, 0.85f, 0.3f)), new Vector3(0f, 0.065f, 0f), new Vector3(0.07f, 0.01f, 0.36f), Vector3.zero);
-            return pad;
-        }
-
-        public void BuildRock(Transform parent, int seed, Vector3 center, float scale)
-        {
-            var yaw = (seed & 0xFF) / 255f * 90f;
-            var rock = _materials.Lit(new Color(0.38f, 0.38f, 0.36f));
-            Part(parent, MeshLibrary.Cube, rock, center + new Vector3(0f, 0.28f * scale, 0f), new Vector3(0.78f, 0.56f, 0.78f) * scale, new Vector3(0f, yaw, 0f));
-            Part(parent, MeshLibrary.Sphere, _materials.Lit(new Color(0.46f, 0.46f, 0.43f)), center + new Vector3(0.1f, 0.5f, -0.05f) * scale, new Vector3(0.5f, 0.4f, 0.5f) * scale, Vector3.zero);
-        }
-
-        public void BuildSpawn(Transform parent, Vector3 center, float yaw)
-        {
-            var root = new GameObject("Spawn").transform;
-            root.SetParent(parent, false);
-            root.position = center;
-            root.rotation = Quaternion.Euler(0f, yaw, 0f);
-            Part(root, MeshLibrary.Cylinder, _materials.Lit(new Color(0.75f, 0.2f, 0.18f)), new Vector3(0f, 0.04f, 0f), new Vector3(1.0f, 0.02f, 1.0f), Vector3.zero);
-            Part(root, MeshLibrary.Cube, _materials.Lit(new Color(0.3f, 0.3f, 0.3f)), new Vector3(0f, 0.2f, -0.46f), new Vector3(1.0f, 0.34f, 0.12f), Vector3.zero);
-        }
-
-        public void BuildBase(Transform parent, Vector3 center, float yaw)
-        {
-            var root = new GameObject("Base").transform;
-            root.SetParent(parent, false);
-            root.position = center;
-            root.rotation = Quaternion.Euler(0f, yaw, 0f);
-            Part(root, MeshLibrary.Cylinder, _materials.Lit(new Color(0.2f, 0.45f, 0.75f)), new Vector3(0f, 0.04f, 0f), new Vector3(1.05f, 0.02f, 1.05f), Vector3.zero);
-            Part(root, MeshLibrary.Cube, _materials.Lit(new Color(0.35f, 0.4f, 0.35f)), new Vector3(0f, 0.27f, 0.2f), new Vector3(0.7f, 0.5f, 0.45f), Vector3.zero);
-            Part(root, MeshLibrary.Cylinder, _materials.Lit(_concrete), new Vector3(0.38f, 0.52f, 0.35f), new Vector3(0.05f, 0.5f, 0.05f), Vector3.zero);
-            Part(root, MeshLibrary.Cube, _materials.Lit(new Color(0.9f, 0.9f, 0.9f)), new Vector3(0.38f, 0.94f, 0.35f), new Vector3(0.02f, 0.18f, 0.3f), Vector3.zero);
         }
     }
 }

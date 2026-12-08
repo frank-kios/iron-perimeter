@@ -149,8 +149,7 @@ namespace IronPerimeter.Gameplay
         {
             var rig = _game.CameraRig;
             var unitsPerPixel = rig.GroundUnitsPerPixel();
-            var depthScale = 1f / Mathf.Sin(CameraRig.Pitch * Mathf.Deg2Rad);
-            rig.PanBy(new Vector2(-dx * unitsPerPixel, -dy * unitsPerPixel * depthScale));
+            rig.PanBy(new Vector2(-dx * unitsPerPixel, -dy * unitsPerPixel));
         }
 
         private static int Sample(out Vector2 p0, out Vector2 p1)

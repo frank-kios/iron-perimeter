@@ -8,10 +8,18 @@ Engineering rules live in [AGENTS.md](../AGENTS.md); this file describes what th
 - **Campaign of continuous stages.** Clear a stage to unlock the next one. Each stage gives 1-3 stars (lives left at the end:
   at least 90% = 3 stars, at least 50% = 2, otherwise 1). Progress is saved locally (PlayerPrefs, no account, no network).
 - **Fixed enemy road.** Every stage defines its enemy path(s) as waypoints. Enemies follow the polyline from spawn to base;
-  the road is drawn in the 3D map (dirt road with direction arrows, red spawn gate, blue base).
+  the road is drawn on the map (dirt road with an outline and direction arrows, red spawn gate, blue base).
 - **Fixed build slots.** Towers can only be built on predefined pads. There is no free placement, no walls and no path blocking.
 - **Decisions are tower choice, upgrades and swaps**, not geometry: where to spend gold, which damage type counters which armor,
   and when to start the next wave early for bonus gold.
+
+## Presentation
+
+- **Flat 2D board.** The map is seen straight from above with a fixed camera (no tilt, no orbit). Ground, road, pads, markers and decoration
+  are flat shapes merged into one unlit mesh per colour: no terrain relief, no board shadows, very cheap to draw on mid-range phones.
+- **3D units.** Towers (with level markers and a scale-up per level) and enemies (with health bars) remain 3D models, so they read well against the flat map.
+- **Camera.** Always fitted to the whole stage in portrait or landscape; two-finger pinch zoom (up to 2x) and pan stay for precise pad tapping on small screens.
+- Code: `Views/MapView.cs` (board), `Art/FlatMeshBuilder.cs` (flat quads/discs), `Views/CameraRig.cs` (top-down fit, zoom, pan).
 
 ## Player actions
 

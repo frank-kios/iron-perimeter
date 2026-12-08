@@ -1,6 +1,6 @@
 # AGENTS.md - rules for AI agents working on Iron Perimeter
 
-Iron Perimeter: portrait-first (landscape supported) 3D mobile tower defense, modern-military theme,
+Iron Perimeter: portrait-first (landscape supported) mobile tower defense with a flat top-down 2D board and 3D towers/enemies, modern-military theme,
 stage-based campaign: fixed enemy road per stage, towers only on predefined build pads (build / upgrade / change type / sell).
 Android only for now. Design summary: `docs/GAME_DESIGN.md`.
 Solo developer, zero budget, AI agents write everything. Product plan lives outside this repo (Thai);
@@ -60,6 +60,11 @@ Dependency direction: Gameplay -> Core. Never Core -> Gameplay. Tests -> anythin
   no `foreach` over `List<T>` of interfaces. Cache `Camera.main`, `Transform`, `WaitForSeconds`.
 - **Performance budget (Android mid-range)**: 30 fps baseline, <= 200 draw calls, <= 150k tris, <= 100 enemies,
   textures <= 1024 px, APK <= 80 MB. Share materials (SRP Batcher); never `renderer.material` (clones) - use `sharedMaterial`.
+- **Presentation**: the board (ground, road, pads, spawn/base markers, decoration) is a flat top-down 2D map built by `MapView`
+  from `FlatMeshBuilder` quads/discs: unlit double-sided materials (`MaterialLibrary.Flat`), merged one mesh per colour, no terrain
+  relief, no shadows. Towers and enemies stay 3D primitive-built models. The camera (`CameraRig`) looks straight down (pitch 90,
+  narrow perspective so the 3D models keep some depth); it is fitted to the stage and only supports zoom (1-2x) and pan on top of
+  that. No tilt/orbit; do not add height to the board. Enemy health bars are camera-facing and sit above the enemy on screen.
 - **Art**: placeholder/procedural low-poly, flat colors. Every third-party file must be listed in
   `ASSET_LICENSES.md` (source URL, license, date) in the same PR. No unlicensed or unclear assets.
 - **Touch UX**: targets >= 48 dp, ghost offset above the finger, UI vs world input separated, respect

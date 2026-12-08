@@ -1,6 +1,6 @@
 # Iron Perimeter
 
-Portrait-first (landscape supported) 3D mobile tower defense with a modern-military theme.
+Portrait-first (landscape supported) mobile tower defense with a modern-military theme: a flat top-down 2D board with 3D towers and enemies.
 Clear a campaign of stages: enemies follow a fixed road, you build, upgrade, swap and sell towers on predefined pads.
 
 - Engine: Unity 6.3 LTS (6000.3.30f1), URP mobile, C#
