@@ -25,13 +25,16 @@ namespace IronPerimeter.Core
     }
 
     /// <summary>
-    /// Simple scripted player for headless balance checks: builds towers from a fixed order on the cells that cover the
-    /// most of the current enemy route, then calls waves as soon as it has spent its gold.
+    /// Simple scripted player for headless balance checks. It builds towers from a fixed order on the free slot that
+    /// covers the most enemy path, upgrades its weakest towers once every slot is taken, and calls waves as soon as
+    /// it has spent its gold.
     /// </summary>
     public sealed class GreedyBot
     {
+        private const float SampleStep = 0.5f;
+
         private readonly TowerKind[] _buildOrder;
-        private readonly List<GridCoord> _route = new List<GridCoord>(64);
+        private readonly List<Vec2> _pathSamples = new List<Vec2>(256);
         private int _next;
 
         public GreedyBot(params TowerKind[] buildOrder)
@@ -46,60 +49,136 @@ namespace IronPerimeter.Core
 
         public int TowersBuilt { get; private set; }
 
-        /// <summary>One decision step: build whatever is next and affordable, and start the next wave when idle/ready.</summary>
+        public int Upgrades { get; private set; }
+
+        /// <summary>One decision step: spend gold (build, then upgrade) and start the next wave when idle/ready.</summary>
         public void Step(Battle battle)
         {
-            while (_next < _buildOrder.Length)
+            if (_pathSamples.Count == 0)
             {
-                var kind = _buildOrder[_next];
-                if (!battle.Economy.CanAfford(battle.Balance.Tower(kind).Cost))
-                {
-                    break;
-                }
-
-                if (!TryBuildBest(battle, kind))
-                {
-                    break;
-                }
-
-                _next++;
-                TowersBuilt++;
+                SamplePaths(battle);
             }
 
-            if (battle.CanStartNextWave && (battle.Waves.State == WaveState.Idle || battle.Economy.Gold < 60 || _next >= _buildOrder.Length))
+            while (SpendOnce(battle))
+            {
+            }
+
+            var spentOut = !CanBuyMore(battle);
+            if (battle.CanStartNextWave && (battle.Waves.State == WaveState.Idle || battle.Economy.Gold < 60 || spentOut))
             {
                 battle.StartNextWave();
             }
         }
 
-        private bool TryBuildBest(Battle battle, TowerKind kind)
+        private bool SpendOnce(Battle battle)
         {
-            var stats = battle.Balance.Tower(kind);
-            var map = battle.Map;
-            var bestScore = -1f;
-            var best = new GridCoord(-1, -1);
-            var rangeSq = stats.Range * stats.Range;
-            var minSq = stats.MinRange * stats.MinRange;
-            for (var index = 0; index < map.CellCount; index++)
+            var freeSlot = AnyFreeSlot(battle);
+            if (freeSlot && _next < _buildOrder.Length)
             {
-                var cell = map.CoordOf(index);
-                if (battle.EvaluatePlacement(kind, cell) != PlacementResult.Ok)
+                var kind = _buildOrder[_next];
+                if (!battle.Economy.CanAfford(battle.Balance.Tower(kind).Cost))
+                {
+                    return false;
+                }
+
+                var slot = BestSlot(battle, kind);
+                if (slot < 0 || battle.TryBuild(slot, kind) != ActionResult.Ok)
+                {
+                    return false;
+                }
+
+                _next++;
+                TowersBuilt++;
+                return true;
+            }
+
+            Tower weakest = null;
+            for (var i = 0; i < battle.Towers.Count; i++)
+            {
+                var tower = battle.Towers[i];
+                if (tower.Level >= battle.Balance.MaxLevel)
                 {
                     continue;
                 }
 
-                _route.Clear();
-                var steps = battle.PreviewRoute(0, cell, _route);
-                if (steps < 0)
+                if (weakest == null || tower.Level < weakest.Level)
+                {
+                    weakest = tower;
+                }
+            }
+
+            if (weakest != null && battle.TryUpgrade(weakest.SlotIndex) == ActionResult.Ok)
+            {
+                Upgrades++;
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool CanBuyMore(Battle battle)
+        {
+            if (AnyFreeSlot(battle) && _next < _buildOrder.Length)
+            {
+                return true;
+            }
+
+            for (var i = 0; i < battle.Towers.Count; i++)
+            {
+                if (battle.Towers[i].Level < battle.Balance.MaxLevel)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool AnyFreeSlot(Battle battle)
+        {
+            for (var i = 0; i < battle.Slots.Count; i++)
+            {
+                if (battle.Slots[i].IsEmpty)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void SamplePaths(Battle battle)
+        {
+            for (var p = 0; p < battle.Paths.Count; p++)
+            {
+                var path = battle.Paths[p];
+                for (var d = 0f; d < path.Length; d += SampleStep)
+                {
+                    _pathSamples.Add(path.PositionAt(d));
+                }
+            }
+        }
+
+        private int BestSlot(Battle battle, TowerKind kind)
+        {
+            var stats = battle.Balance.Tower(kind);
+            var rangeSq = stats.Range * stats.Range;
+            var minSq = stats.MinRange * stats.MinRange;
+            var best = -1;
+            var bestCovered = -1;
+            for (var s = 0; s < battle.Slots.Count; s++)
+            {
+                var slot = battle.Slots[s];
+                if (!slot.IsEmpty)
                 {
                     continue;
                 }
 
                 var covered = 0;
-                for (var r = 0; r < _route.Count; r++)
+                for (var i = 0; i < _pathSamples.Count; i++)
                 {
-                    var dx = _route[r].X - cell.X;
-                    var dy = _route[r].Y - cell.Y;
+                    var dx = _pathSamples[i].X - slot.X;
+                    var dy = _pathSamples[i].Y - slot.Y;
                     var distSq = dx * dx + dy * dy;
                     if (distSq <= rangeSq && distSq >= minSq)
                     {
@@ -107,20 +186,14 @@ namespace IronPerimeter.Core
                     }
                 }
 
-                var score = covered + steps * 0.05f;
-                if (score > bestScore)
+                if (covered > bestCovered)
                 {
-                    bestScore = score;
-                    best = cell;
+                    bestCovered = covered;
+                    best = s;
                 }
             }
 
-            if (bestScore < 0f)
-            {
-                return false;
-            }
-
-            return battle.TryPlace(kind, best) == PlacementResult.Ok;
+            return best;
         }
     }
 
@@ -128,9 +201,9 @@ namespace IronPerimeter.Core
     {
         public const float Step = 0.05f;
 
-        public static SimResult Run(LevelDef level, BalanceData balance, GreedyBot bot, float maxSeconds = 1800f)
+        public static SimResult Run(StageDef stage, BalanceData balance, GreedyBot bot, float maxSeconds = 1800f)
         {
-            var battle = new Battle(level, balance, recordEvents: false);
+            var battle = new Battle(stage, balance, recordEvents: false);
             var decisionTimer = 0f;
             while (battle.Phase == BattlePhase.Playing && battle.Time < maxSeconds)
             {
