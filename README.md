@@ -1,7 +1,7 @@
 # Iron Perimeter
 
 Portrait-first (landscape supported) 3D mobile tower defense with a modern-military theme.
-Build towers and walls to shape the enemy path (maze building) and clear stage-based campaign levels.
+Clear a campaign of stages: enemies follow a fixed road, you build, upgrade, swap and sell towers on predefined pads.
 
 - Engine: Unity 6.3 LTS (6000.3.30f1), URP mobile, C#
 - Platform: Android only (for now); min API 26, ARM64, IL2CPP
@@ -9,8 +9,9 @@ Build towers and walls to shape the enemy path (maze building) and clear stage-b
 
 ## Status
 
-M0 pipeline spike (scaffold, license-free test harness, CI) and M1 playable prototype (one map, three towers, three enemies,
-maze-building with path-block validation, waves, economy, touch UI in portrait and landscape).
+M0 pipeline spike (scaffold, license-free test harness, CI) and a playable campaign prototype: 6 stages with different roads and
+pad layouts, stage select with stars and unlocks saved locally, three towers with 3 upgrade levels, change-type (70% refund) and sell,
+three enemy types, waves, economy, touch UI in portrait and landscape. Game design: [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md).
 See [docs/PIPELINE.md](docs/PIPELINE.md) for what works and what is blocked, and
 [docs/SETUP_TH.md](docs/SETUP_TH.md) (Thai) for the local Windows build guide (`tools/build-android.bat` produces the debug APK).
 

@@ -13,138 +13,138 @@ namespace IronPerimeter.Core
         {
             return new[]
             {
-            Stage(
-                "Outpost Alpha",
-                9,
-                12,
-                new[]
-                {
-                    new[] { V(1f, 11f), V(1f, 9f), V(7f, 9f), V(7f, 6f), V(1f, 6f), V(1f, 3f), V(5f, 3f), V(5f, 0f) },
-                },
-                new[]
-                {
-                    V(3.5f, 4.5f),
-                    V(4.5f, 7.5f),
-                    V(1f, 8f),
-                    V(2.5f, 1.5f),
-                    V(2.5f, 7.5f),
-                    V(2f, 4.5f),
-                    V(6f, 7.5f),
-                },
-                180,
-                1f,
-                6),
-            Stage(
-                "River Bend",
-                9,
-                13,
-                new[]
-                {
-                    new[] { V(4f, 12f), V(4f, 11f), V(7f, 9.5f), V(7f, 8f), V(1f, 6f), V(1f, 4f), V(7f, 2.5f), V(7f, 1f), V(4f, 0f) },
-                },
-                new[]
-                {
-                    V(3.5f, 5f),
-                    V(4.5f, 9.5f),
-                    V(4.5f, 2f),
-                    V(2f, 5f),
-                    V(5f, 5.5f),
-                    V(3.5f, 8.5f),
-                    V(3f, 2f),
-                },
-                190,
-                1.2f,
-                7),
-            Stage(
-                "Twin Roads",
-                11,
-                13,
-                new[]
-                {
-                    new[] { V(1f, 12f), V(1f, 8f), V(5f, 5.5f), V(5f, 4f), V(1.5f, 3f), V(1.5f, 1f), V(5f, 0f) },
-                    new[] { V(9f, 12f), V(9f, 8f), V(5f, 5.5f), V(5f, 4f), V(1.5f, 3f), V(1.5f, 1f), V(5f, 0f) },
-                },
-                new[]
-                {
-                    V(4f, 2.5f),
-                    V(5f, 7f),
-                    V(2.5f, 9.5f),
-                    V(7.5f, 9.5f),
-                    V(2.5f, 2f),
-                    V(2.5f, 4.5f),
-                    V(5f, 1.5f),
-                    V(6f, 4.5f),
-                },
-                210,
-                1.35f,
-                8),
-            Stage(
-                "Spiral Siege",
-                11,
-                11,
-                new[]
-                {
-                    new[] { V(0f, 10f), V(10f, 10f), V(10f, 0f), V(2f, 0f), V(2f, 8f), V(8f, 8f), V(8f, 2f), V(4f, 2f), V(4f, 6f), V(6f, 6f) },
-                },
-                new[]
-                {
-                    V(3f, 2.5f),
-                    V(7.5f, 9f),
-                    V(9f, 2.5f),
-                    V(2f, 9f),
-                    V(6.5f, 4.5f),
-                    V(4.5f, 1f),
-                    V(9f, 7.5f),
-                    V(3f, 5.5f),
-                },
-                230,
-                2.3f,
-                8),
-            Stage(
-                "Hairpin Pass",
-                9,
-                14,
-                new[]
-                {
-                    new[] { V(1f, 13f), V(1f, 12f), V(7f, 12f), V(7f, 10f), V(1f, 10f), V(1f, 8f), V(7f, 8f), V(7f, 6f), V(1f, 6f), V(1f, 4f), V(7f, 4f), V(7f, 2f), V(4f, 2f), V(4f, 0f) },
-                },
-                new[]
-                {
-                    V(3.5f, 9f),
-                    V(3.5f, 5f),
-                    V(4.5f, 11f),
-                    V(4.5f, 3f),
-                    V(4.5f, 7f),
-                    V(3f, 11f),
-                    V(2.5f, 7f),
-                },
-                250,
-                1.9f,
-                9),
-            Stage(
-                "Last Stand",
-                11,
-                14,
-                new[]
-                {
-                    new[] { V(1f, 13f), V(1f, 10f), V(9f, 6f), V(9f, 3f), V(5f, 2f), V(5f, 0f) },
-                    new[] { V(9f, 13f), V(9f, 10f), V(1f, 6f), V(1f, 3f), V(5f, 2f), V(5f, 0f) },
-                },
-                new[]
-                {
-                    V(2.5f, 8f),
-                    V(6.5f, 4f),
-                    V(8.5f, 8.5f),
-                    V(2.5f, 1.5f),
-                    V(2.5f, 10.5f),
-                    V(7.5f, 10.5f),
-                    V(3.5f, 4f),
-                    V(4.5f, 6.5f),
-                    V(4.5f, 9.5f),
-                },
-                340,
-                2.1f,
-                10),
+                Stage(
+                    "Outpost Alpha",
+                    9,
+                    12,
+                    new[]
+                    {
+                        new[] { V(1f, 11f), V(1f, 9f), V(7f, 9f), V(7f, 6f), V(1f, 6f), V(1f, 3f), V(5f, 3f), V(5f, 0f) },
+                    },
+                    new[]
+                    {
+                        V(3.5f, 4.5f),
+                        V(4.5f, 7.5f),
+                        V(1f, 8f),
+                        V(2.5f, 1.5f),
+                        V(2.5f, 7.5f),
+                        V(2f, 4.5f),
+                        V(6f, 7.5f),
+                    },
+                    180,
+                    1f,
+                    6),
+                Stage(
+                    "River Bend",
+                    9,
+                    13,
+                    new[]
+                    {
+                        new[] { V(4f, 12f), V(4f, 11f), V(7f, 9.5f), V(7f, 8f), V(1f, 6f), V(1f, 4f), V(7f, 2.5f), V(7f, 1f), V(4f, 0f) },
+                    },
+                    new[]
+                    {
+                        V(3.5f, 5f),
+                        V(4.5f, 9.5f),
+                        V(4.5f, 2f),
+                        V(2f, 5f),
+                        V(5f, 5.5f),
+                        V(3.5f, 8.5f),
+                        V(3f, 2f),
+                    },
+                    190,
+                    1.2f,
+                    7),
+                Stage(
+                    "Twin Roads",
+                    11,
+                    13,
+                    new[]
+                    {
+                        new[] { V(1f, 12f), V(1f, 8f), V(5f, 5.5f), V(5f, 4f), V(1.5f, 3f), V(1.5f, 1f), V(5f, 0f) },
+                        new[] { V(9f, 12f), V(9f, 8f), V(5f, 5.5f), V(5f, 4f), V(1.5f, 3f), V(1.5f, 1f), V(5f, 0f) },
+                    },
+                    new[]
+                    {
+                        V(4f, 2.5f),
+                        V(5f, 7f),
+                        V(2.5f, 9.5f),
+                        V(7.5f, 9.5f),
+                        V(2.5f, 2f),
+                        V(2.5f, 4.5f),
+                        V(5f, 1.5f),
+                        V(6f, 4.5f),
+                    },
+                    210,
+                    1.35f,
+                    8),
+                Stage(
+                    "Spiral Siege",
+                    11,
+                    11,
+                    new[]
+                    {
+                        new[] { V(0f, 10f), V(10f, 10f), V(10f, 0f), V(2f, 0f), V(2f, 8f), V(8f, 8f), V(8f, 2f), V(4f, 2f), V(4f, 6f), V(6f, 6f) },
+                    },
+                    new[]
+                    {
+                        V(3f, 2.5f),
+                        V(7.5f, 9f),
+                        V(9f, 2.5f),
+                        V(2f, 9f),
+                        V(6.5f, 4.5f),
+                        V(4.5f, 1f),
+                        V(9f, 7.5f),
+                        V(3f, 5.5f),
+                    },
+                    230,
+                    2.3f,
+                    8),
+                Stage(
+                    "Hairpin Pass",
+                    9,
+                    14,
+                    new[]
+                    {
+                        new[] { V(1f, 13f), V(1f, 12f), V(7f, 12f), V(7f, 10f), V(1f, 10f), V(1f, 8f), V(7f, 8f), V(7f, 6f), V(1f, 6f), V(1f, 4f), V(7f, 4f), V(7f, 2f), V(4f, 2f), V(4f, 0f) },
+                    },
+                    new[]
+                    {
+                        V(3.5f, 9f),
+                        V(3.5f, 5f),
+                        V(4.5f, 11f),
+                        V(4.5f, 3f),
+                        V(4.5f, 7f),
+                        V(3f, 11f),
+                        V(2.5f, 7f),
+                    },
+                    250,
+                    1.9f,
+                    9),
+                Stage(
+                    "Last Stand",
+                    11,
+                    14,
+                    new[]
+                    {
+                        new[] { V(1f, 13f), V(1f, 10f), V(9f, 6f), V(9f, 3f), V(5f, 2f), V(5f, 0f) },
+                        new[] { V(9f, 13f), V(9f, 10f), V(1f, 6f), V(1f, 3f), V(5f, 2f), V(5f, 0f) },
+                    },
+                    new[]
+                    {
+                        V(2.5f, 8f),
+                        V(6.5f, 4f),
+                        V(8.5f, 8.5f),
+                        V(2.5f, 1.5f),
+                        V(2.5f, 10.5f),
+                        V(7.5f, 10.5f),
+                        V(3.5f, 4f),
+                        V(4.5f, 6.5f),
+                        V(4.5f, 9.5f),
+                    },
+                    340,
+                    2.1f,
+                    10),
             };
         }
 
