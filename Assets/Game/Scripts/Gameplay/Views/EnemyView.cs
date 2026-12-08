@@ -5,6 +5,8 @@ namespace IronPerimeter.Gameplay
     /// <summary>Pooled visual for one enemy. State is pushed by <see cref="BattleView"/>; no Update() here.</summary>
     public sealed class EnemyView : MonoBehaviour
     {
+        private static readonly Vector3 HpBarOffset = new Vector3(0f, 0.6f, 0.55f);
+
         private Transform _hpFill;
         private float _fillWidth;
 
@@ -12,11 +14,14 @@ namespace IronPerimeter.Gameplay
 
         public IronPerimeter.Core.EnemyKind Kind { get; set; }
 
-        public void HpBarRotation(Quaternion worldRotation)
+        /// <summary>Keeps the health bar flat to the camera and just above the enemy on screen, whatever the enemy's heading.</summary>
+        public void UpdateHpBar(Quaternion cameraFacing)
         {
             if (_hpFill != null)
             {
-                _hpFill.parent.rotation = worldRotation;
+                var holder = _hpFill.parent;
+                holder.rotation = cameraFacing;
+                holder.position = transform.position + HpBarOffset;
             }
         }
 

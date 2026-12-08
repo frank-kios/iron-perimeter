@@ -23,14 +23,14 @@ namespace IronPerimeter.Gameplay
 
         public void ShowSelection(float x, float y)
         {
-            DrawRing(_selection, _space.ToWorld(x, y, 0.09f), 0.58f);
+            DrawRing(_selection, _space.ToWorld(x, y, 0.12f), 0.58f);
         }
 
         public void HideSelection() => _selection.enabled = false;
 
         public void ShowRange(float x, float y, float range, float minRange)
         {
-            var center = _space.ToWorld(x, y, 0.06f);
+            var center = _space.ToWorld(x, y, 0.1f);
             DrawRing(_outerRing, center, range);
             if (minRange > 0f)
             {

@@ -5,8 +5,8 @@ namespace IronPerimeter.Tests
 {
     public class CameraFitTests
     {
-        private const float Pitch = 60f;
-        private const float Fov = 40f;
+        private const float Pitch = 90f;
+        private const float Fov = 30f;
 
         [TestCase(0.56f)]
         [TestCase(0.75f)]
@@ -21,6 +21,20 @@ namespace IronPerimeter.Tests
             var ndc = CameraFit.MaxNdc(distance, 10f, 12f, Pitch, Fov, aspect);
             Assert.LessOrEqual(ndc, 1.001f, "everything visible");
             Assert.GreaterOrEqual(ndc, 0.97f, "but not wastefully far away");
+        }
+
+        [Test]
+        public void TopDownDistanceMatchesSimpleGeometry()
+        {
+            const float aspect = 0.5f;
+            const float margin = 0.25f;
+            const float maxHeight = 1f;
+            var tanV = (float)System.Math.Tan(Fov * System.Math.PI / 360.0);
+            var needed = System.Math.Max((12f * 0.5f + margin) / tanV, (10f * 0.5f + margin) / (tanV * aspect));
+
+            var distance = CameraFit.ComputeDistance(10f, 12f, Pitch, Fov, aspect, margin, maxHeight);
+
+            Assert.AreEqual(needed + maxHeight, distance, 0.02f);
         }
 
         [Test]

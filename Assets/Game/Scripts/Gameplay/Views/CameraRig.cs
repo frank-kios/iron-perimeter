@@ -4,13 +4,14 @@ using UnityEngine;
 namespace IronPerimeter.Gameplay
 {
     /// <summary>
-    /// Fixed-pitch tactical camera. The whole map is always fitted into the current viewport (so portrait and
-    /// landscape both work); the player can zoom in and pan on top of that fit.
+    /// Fixed top-down camera looking straight down at the flat 2D board (screen up = map y). The whole map is always
+    /// fitted into the current viewport (so portrait and landscape both work); the player can zoom in and pan on top of
+    /// that fit. A narrow perspective keeps the 3D towers and enemies readable; there is no tilt and no orbit.
     /// </summary>
     public sealed class CameraRig : MonoBehaviour
     {
-        public const float Pitch = 60f;
-        public const float VerticalFov = 40f;
+        public const float Pitch = 90f;
+        public const float VerticalFov = 30f;
         public const float MaxZoom = 2f;
 
         private Camera _camera;
@@ -155,9 +156,7 @@ namespace IronPerimeter.Gameplay
         private void Apply()
         {
             var distance = _fitDistance / _zoom;
-            var pitch = Pitch * Mathf.Deg2Rad;
-            var target = new Vector3(_pan.x, 0f, _pan.y);
-            _camera.transform.position = target + new Vector3(0f, Mathf.Sin(pitch), -Mathf.Cos(pitch)) * distance;
+            _camera.transform.position = new Vector3(_pan.x, distance, _pan.y);
         }
     }
 }

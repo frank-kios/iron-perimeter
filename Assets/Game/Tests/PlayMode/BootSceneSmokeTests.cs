@@ -49,7 +49,7 @@ namespace IronPerimeter.Tests
         }
 
         [UnityTest]
-        public IEnumerator LockedStagesCannotStartButFirstStageBuildsMapRoadAndPads()
+        public IEnumerator LockedStagesCannotStartButFirstStageBuildsFlatBoard()
         {
             yield return LoadBoot();
 
@@ -62,17 +62,15 @@ namespace IronPerimeter.Tests
             Assert.AreEqual(game.Stages[0].Width, game.Space.Width);
             Assert.AreEqual(game.Stages[0].Height, game.Space.Height);
             Assert.IsNotNull(GameObject.Find("Map"));
-            Assert.IsNotNull(GameObject.Find("Road"));
-            var pads = 0;
-            foreach (var t in GameObject.Find("Map").GetComponentsInChildren<Transform>())
+                        var boardRenderers = GameObject.Find("Map").GetComponentsInChildren<MeshRenderer>();
+            Assert.Greater(boardRenderers.Length, 3, "ground, road, pads, markers");
+            foreach (var renderer in boardRenderers)
             {
-                if (t.name == "Slot Pad")
-                {
-                    pads++;
-                }
+                Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.Off, renderer.shadowCastingMode, "board casts no shadows");
+                Assert.Less(renderer.bounds.size.y, 0.2f, renderer.name + " is flat");
             }
 
-            Assert.AreEqual(game.Stages[0].Slots.Length, pads, "one pad per build slot");
+            Assert.AreEqual(90f, Camera.main.transform.eulerAngles.x, 0.01f, "fixed top-down camera");
 
             var viewport = game.CameraRig.Viewport;
             Assert.Greater(viewport.width, 0.4f);

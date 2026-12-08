@@ -67,3 +67,10 @@ The maze/wall mechanic and its pathfinding were replaced by fixed enemy roads pl
 - NOT verified without a Unity licence: the new scene content built at runtime (road mesh, pads, stage-select UI, scroll view), PlayMode tests (`BootSceneSmokeTests`) and the Android build.
   Expect a fix-up round from the owner's first local run (`tools\build-android.bat`, summary in `Builds\logs\latest-summary.txt`).
 - `tools/build-android.bat` / `.ps1` and the editor build menu are unchanged by this refactor.
+
+## Design change: flat 2D board (after the stage campaign)
+
+The board is now a flat top-down 2D map (fixed top-down camera, no terrain relief or board shadows); towers and enemies stay 3D.
+Geometry of the flat shapes is covered by license-free-compilable EditMode tests (`FlatMeshBuilderTests`, `CameraFitTests` top-down case);
+the rendering itself (colours, layering, unlit double-sided materials, hp bar placement) is NOT verified without a Unity licence and is
+the first thing to look at on the owner's next local run. `tools/build-android.bat` / `.ps1` are untouched.

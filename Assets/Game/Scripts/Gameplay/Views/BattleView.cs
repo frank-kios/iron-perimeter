@@ -184,7 +184,7 @@ namespace IronPerimeter.Gameplay
                 }
 
                 view.SetHp(enemy.Hp / enemy.MaxHp);
-                view.HpBarRotation(_billboard);
+                view.UpdateHpBar(_billboard);
             }
 
             _stale.Clear();

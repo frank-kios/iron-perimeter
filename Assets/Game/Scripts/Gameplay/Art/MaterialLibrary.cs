@@ -13,6 +13,7 @@ namespace IronPerimeter.Gameplay
         private readonly Shader _unlit;
         private readonly Dictionary<int, Material> _litCache = new Dictionary<int, Material>();
         private readonly Dictionary<int, Material> _unlitCache = new Dictionary<int, Material>();
+        private readonly Dictionary<int, Material> _flatCache = new Dictionary<int, Material>();
 
         public MaterialLibrary(Shader lit, Shader unlit)
         {
@@ -23,6 +24,14 @@ namespace IronPerimeter.Gameplay
         public Material Lit(Color color) => Get(_litCache, _lit, color, true);
 
         public Material Unlit(Color color) => Get(_unlitCache, _unlit, color, false);
+
+        /// <summary>Unlit and double-sided, for the flat 2D board meshes (never culled, whatever the triangle winding).</summary>
+        public Material Flat(Color color)
+        {
+            var material = Get(_flatCache, _unlit, color, false);
+            material.SetFloat("_Cull", 0f);
+            return material;
+        }
 
         private static Material Get(Dictionary<int, Material> cache, Shader shader, Color color, bool lit)
         {
