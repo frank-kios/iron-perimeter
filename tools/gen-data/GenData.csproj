@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Generates the ScriptableObject asset files (towers, enemies, level, catalog) from the reference numbers in
-    IronPerimeter.Core (BalanceData.CreateDefault and LevelDef.CreateOutpostAlpha), so C# stays the single source of truth.
+    Generates the ScriptableObject asset files (towers, enemies, stages, catalog) from the reference numbers in
+    IronPerimeter.Core (BalanceData.CreateDefault and StageLibrary.CreateDefaults), so C# stays the single source of truth.
     Run "dotnet run" on this project to (re)write the assets, or pass the argument "check" to fail when committed assets are stale (CI).
   -->
   <PropertyGroup>

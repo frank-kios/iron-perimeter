@@ -14,12 +14,29 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   kind: 0
   displayName: Machine Gun
-  cost: 60
-  range: 2.8
-  minRange: 0
-  fireInterval: 0.18
-  damage: 7
-  damageType: 0
-  splashRadius: 0
-  projectileSpeed: 0
   color: {r: 0.35, g: 0.5, b: 0.35, a: 1}
+  levels:
+  - cost: 60
+    range: 2.8
+    minRange: 0
+    fireInterval: 0.18
+    damage: 7
+    damageType: 0
+    splashRadius: 0
+    projectileSpeed: 0
+  - cost: 50
+    range: 3
+    minRange: 0
+    fireInterval: 0.17
+    damage: 10
+    damageType: 0
+    splashRadius: 0
+    projectileSpeed: 0
+  - cost: 90
+    range: 3.3
+    minRange: 0
+    fireInterval: 0.15
+    damage: 15
+    damageType: 0
+    splashRadius: 0
+    projectileSpeed: 0

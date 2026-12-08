@@ -55,6 +55,15 @@ namespace IronPerimeter.Gameplay
             SetViewport(_viewport);
         }
 
+        /// <summary>Switches to another stage's map: refits the camera and resets zoom and pan.</summary>
+        public void SetSpace(GridSpace space)
+        {
+            _space = space;
+            _zoom = 1f;
+            _pan = Vector2.zero;
+            SetViewport(_viewport);
+        }
+
         public void SetViewport(Rect normalized)
         {
             _viewport = normalized;
@@ -96,9 +105,10 @@ namespace IronPerimeter.Gameplay
             return viewHeight / Mathf.Max(1f, _viewport.height * Screen.height);
         }
 
-        public bool TryScreenToCell(Vector2 screenPosition, out GridCoord cell)
+        /// <summary>Ground point (map units) under a screen position, if it lies on the map viewport and the map.</summary>
+        public bool TryScreenToMap(Vector2 screenPosition, out Vec2 point)
         {
-            cell = default;
+            point = default;
             if (!_camera.pixelRect.Contains(screenPosition))
             {
                 return false;
@@ -111,12 +121,18 @@ namespace IronPerimeter.Gameplay
             }
 
             var t = -ray.origin.y / ray.direction.y;
-            return t > 0f && _space.TryGetCell(ray.origin + ray.direction * t, out cell);
+            if (t <= 0f)
+            {
+                return false;
+            }
+
+            point = _space.ToMap(ray.origin + ray.direction * t);
+            return true;
         }
 
-        public Vector2 CellToScreen(GridCoord cell)
+        public Vector2 MapToScreen(Vec2 point)
         {
-            var p = _camera.WorldToScreenPoint(_space.ToWorld(cell));
+            var p = _camera.WorldToScreenPoint(_space.ToWorld(point));
             return new Vector2(p.x, p.y);
         }
 

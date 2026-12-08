@@ -14,12 +14,29 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   kind: 1
   displayName: Sniper
-  cost: 120
-  range: 6
-  minRange: 0
-  fireInterval: 1.5
-  damage: 85
-  damageType: 1
-  splashRadius: 0
-  projectileSpeed: 0
   color: {r: 0.3, g: 0.4, b: 0.55, a: 1}
+  levels:
+  - cost: 120
+    range: 6
+    minRange: 0
+    fireInterval: 1.5
+    damage: 85
+    damageType: 1
+    splashRadius: 0
+    projectileSpeed: 0
+  - cost: 100
+    range: 6.6
+    minRange: 0
+    fireInterval: 1.4
+    damage: 130
+    damageType: 1
+    splashRadius: 0
+    projectileSpeed: 0
+  - cost: 180
+    range: 7.4
+    minRange: 0
+    fireInterval: 1.25
+    damage: 210
+    damageType: 1
+    splashRadius: 0
+    projectileSpeed: 0

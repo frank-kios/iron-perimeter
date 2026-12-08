@@ -1,0 +1,144 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8f42a3352bb469b24eb509c854797b5, type: 3}
+  m_Name: 04_SpiralSiege
+  m_EditorClassIdentifier: 
+  stageName: Spiral Siege
+  width: 11
+  height: 11
+  paths:
+  - points:
+    - {x: 0, y: 10}
+    - {x: 10, y: 10}
+    - {x: 10, y: 0}
+    - {x: 2, y: 0}
+    - {x: 2, y: 8}
+    - {x: 8, y: 8}
+    - {x: 8, y: 2}
+    - {x: 4, y: 2}
+    - {x: 4, y: 6}
+    - {x: 6, y: 6}
+  slots:
+  - {x: 3, y: 2.5}
+  - {x: 7.5, y: 9}
+  - {x: 9, y: 2.5}
+  - {x: 2, y: 9}
+  - {x: 6.5, y: 4.5}
+  - {x: 4.5, y: 1}
+  - {x: 9, y: 7.5}
+  - {x: 3, y: 5.5}
+  startGold: 230
+  startLives: 20
+  interWaveDelay: 16
+  enemyHpScale: 2.3
+  waves:
+  - clearBonus: 15
+    groups:
+    - kind: 0
+      count: 7
+      interval: 0.95
+      delay: 0
+      spawnIndex: 0
+  - clearBonus: 20
+    groups:
+    - kind: 0
+      count: 8
+      interval: 0.89285713
+      delay: 0
+      spawnIndex: 0
+  - clearBonus: 25
+    groups:
+    - kind: 0
+      count: 10
+      interval: 0.8357143
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 5
+      interval: 0.74285716
+      delay: 3
+      spawnIndex: 0
+  - clearBonus: 30
+    groups:
+    - kind: 0
+      count: 11
+      interval: 0.7785714
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 6
+      interval: 0.71428573
+      delay: 3
+      spawnIndex: 0
+  - clearBonus: 35
+    groups:
+    - kind: 0
+      count: 12
+      interval: 0.7214285
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 6
+      interval: 0.6857143
+      delay: 3
+      spawnIndex: 0
+    - kind: 2
+      count: 3
+      interval: 2.6
+      delay: 2
+      spawnIndex: 0
+  - clearBonus: 40
+    groups:
+    - kind: 0
+      count: 13
+      interval: 0.66428566
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 7
+      interval: 0.6571429
+      delay: 3
+      spawnIndex: 0
+  - clearBonus: 45
+    groups:
+    - kind: 0
+      count: 15
+      interval: 0.6071428
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 8
+      interval: 0.62857145
+      delay: 3
+      spawnIndex: 0
+    - kind: 2
+      count: 4
+      interval: 2.4
+      delay: 2
+      spawnIndex: 0
+  - clearBonus: 0
+    groups:
+    - kind: 0
+      count: 16
+      interval: 0.54999995
+      delay: 0
+      spawnIndex: 0
+    - kind: 1
+      count: 9
+      interval: 0.6
+      delay: 3
+      spawnIndex: 0
+    - kind: 2
+      count: 4
+      interval: 2.3
+      delay: 2
+      spawnIndex: 0

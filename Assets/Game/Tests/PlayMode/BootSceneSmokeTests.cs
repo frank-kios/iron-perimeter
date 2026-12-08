@@ -10,6 +10,22 @@ namespace IronPerimeter.Tests
 {
     public class BootSceneSmokeTests
     {
+        private string _savedProgress;
+
+        [SetUp]
+        public void SaveProgress()
+        {
+            _savedProgress = PlayerPrefs.GetString(ProgressStore.Key, string.Empty);
+            ProgressStore.Reset();
+        }
+
+        [TearDown]
+        public void RestoreProgress()
+        {
+            PlayerPrefs.SetString(ProgressStore.Key, _savedProgress);
+            PlayerPrefs.Save();
+        }
+
         private static IEnumerator LoadBoot()
         {
             yield return SceneManager.LoadSceneAsync("Boot", LoadSceneMode.Single);
@@ -18,72 +34,116 @@ namespace IronPerimeter.Tests
         }
 
         [UnityTest]
-        public IEnumerator BootSceneStartsBattleWithMap()
+        public IEnumerator BootSceneShowsStageSelectFirst()
         {
             yield return LoadBoot();
 
             var bootstrap = Object.FindFirstObjectByType<Bootstrap>();
             Assert.IsNotNull(bootstrap);
             Assert.IsNotNull(bootstrap.Game);
-            Assert.IsNotNull(bootstrap.Game.Battle);
-            Assert.AreEqual(10, bootstrap.Game.Space.Width);
-            Assert.AreEqual(12, bootstrap.Game.Space.Height);
-            Assert.IsNotNull(GameObject.Find("Map"));
+            Assert.IsFalse(bootstrap.Game.InBattle);
+            Assert.GreaterOrEqual(bootstrap.Game.Stages.Length, 5);
+            Assert.IsNotNull(GameObject.Find("GameCanvas"));
+            Assert.IsNotNull(GameObject.Find("StageSelect"));
             Assert.IsNotNull(Camera.main);
         }
 
         [UnityTest]
-        public IEnumerator AutopilotBuildsTowersAndKillsEnemies()
+        public IEnumerator LockedStagesCannotStartButFirstStageBuildsMapRoadAndPads()
         {
             yield return LoadBoot();
 
             var game = Object.FindFirstObjectByType<Bootstrap>().Game;
-            game.AutopilotEnabled = true;
-            Application.targetFrameRate = 1000;
+            Assert.IsFalse(game.StartStage(1), "stage 2 is locked on a fresh save");
+            Assert.IsTrue(game.StartStage(0));
+            yield return null;
 
-            var deadline = Time.realtimeSinceStartup + 90f;
-            var sawEnemyView = false;
-            while (Time.realtimeSinceStartup < deadline && game.Battle.Phase == BattlePhase.Playing)
+            Assert.IsTrue(game.InBattle);
+            Assert.AreEqual(game.Stages[0].Width, game.Space.Width);
+            Assert.AreEqual(game.Stages[0].Height, game.Space.Height);
+            Assert.IsNotNull(GameObject.Find("Map"));
+            Assert.IsNotNull(GameObject.Find("Road"));
+            var pads = 0;
+            foreach (var t in GameObject.Find("Map").GetComponentsInChildren<Transform>())
             {
-                sawEnemyView |= game.BattleView.ActiveEnemyViews > 0;
-                if (game.Battle.Kills >= 5 && sawEnemyView)
+                if (t.name == "Slot Pad")
                 {
-                    break;
+                    pads++;
                 }
-
-                yield return null;
             }
 
-            Assert.Greater(game.Battle.Towers.Count, 0, "autopilot should build towers");
-            Assert.AreEqual(game.Battle.Towers.Count, game.BattleView.ActiveTowerViews);
-            Assert.GreaterOrEqual(game.Battle.Kills, 5, "towers should kill enemies");
-            Assert.IsTrue(sawEnemyView, "enemy views should be spawned");
-        }
-
-        [UnityTest]
-        public IEnumerator PlayerPlacementCreatesTowerViewAndUi()
-        {
-            yield return LoadBoot();
-
-            var game = Object.FindFirstObjectByType<Bootstrap>().Game;
-            Assert.IsNotNull(Object.FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>());
-            Assert.IsNotNull(GameObject.Find("GameCanvas"));
-
-            var session = game.Session;
-            session.BeginPlacing(TowerKind.MachineGun);
-            session.TapCell(new GridCoord(3, 6));
-            yield return null;
-            Assert.IsTrue(session.CanConfirm);
-            Assert.AreEqual(PlacementResult.Ok, session.Confirm());
-            yield return null;
-            yield return null;
-
-            Assert.AreEqual(1, game.Battle.Towers.Count);
-            Assert.AreEqual(1, game.BattleView.ActiveTowerViews);
+            Assert.AreEqual(game.Stages[0].Slots.Length, pads, "one pad per build slot");
 
             var viewport = game.CameraRig.Viewport;
             Assert.Greater(viewport.width, 0.4f);
             Assert.Greater(viewport.height, 0.3f);
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerCanBuildUpgradeSwapAndSellOnASlot()
+        {
+            yield return LoadBoot();
+
+            var game = Object.FindFirstObjectByType<Bootstrap>().Game;
+            game.StartStage(0);
+            yield return null;
+            Assert.IsNotNull(Object.FindFirstObjectByType<UnityEngine.EventSystems.EventSystem>());
+
+            var session = game.Session;
+            session.TapSlot(0);
+            Assert.AreEqual(SessionMode.SlotSelected, session.Mode);
+            Assert.AreEqual(ActionResult.Ok, session.Build(TowerKind.MachineGun));
+            yield return null;
+            yield return null;
+            Assert.AreEqual(1, game.BattleView.ActiveTowerViews);
+
+            Assert.AreEqual(ActionResult.Ok, session.Upgrade());
+            Assert.AreEqual(2, game.Battle.TowerInSlot(0).Level);
+
+            session.OpenSwapMenu();
+            Assert.AreEqual(ActionResult.Ok, session.Swap(TowerKind.Sniper));
+            yield return null;
+            yield return null;
+            Assert.AreEqual(TowerKind.Sniper, game.Battle.TowerInSlot(0).Kind);
+            Assert.AreEqual(1, game.BattleView.ActiveTowerViews);
+
+            Assert.AreEqual(ActionResult.Ok, session.Sell());
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0, game.BattleView.ActiveTowerViews);
+            Assert.IsTrue(game.Battle.Slots[0].IsEmpty);
+        }
+
+        [UnityTest]
+        public IEnumerator AutopilotClearsStageOneAndUnlocksStageTwo()
+        {
+            yield return LoadBoot();
+
+            var game = Object.FindFirstObjectByType<Bootstrap>().Game;
+            game.StartStage(0);
+            game.AutopilotEnabled = true;
+            game.SpeedMultiplier = 3;
+            Application.targetFrameRate = 1000;
+
+            var deadline = Time.realtimeSinceStartup + 120f;
+            var sawEnemyView = false;
+            while (Time.realtimeSinceStartup < deadline && game.Battle.Phase == BattlePhase.Playing)
+            {
+                sawEnemyView |= game.BattleView.ActiveEnemyViews > 0;
+                yield return null;
+            }
+
+            Assert.IsTrue(sawEnemyView, "enemy views should be spawned");
+            Assert.AreEqual(BattlePhase.Won, game.Battle.Phase, "autopilot should win stage 1");
+            yield return null;
+            Assert.IsTrue(game.Progress.IsCleared(0));
+            Assert.IsTrue(game.Progress.IsUnlocked(1));
+            Assert.IsTrue(game.UnlockedNextStage);
+            Assert.AreEqual(game.Progress.Serialize(), PlayerPrefs.GetString(ProgressStore.Key), "progress is saved locally");
+
+            game.ExitToMenu();
+            yield return null;
+            Assert.IsFalse(game.InBattle);
         }
     }
 }

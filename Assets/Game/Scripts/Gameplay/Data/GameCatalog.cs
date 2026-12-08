@@ -14,7 +14,7 @@ namespace IronPerimeter.Gameplay
         public float sellRefundRate = 0.7f;
         public TowerData[] towers;
         public EnemyData[] enemies;
-        public LevelData[] levels;
+        public StageData[] stages;
 
         public static GameCatalog LoadOrDefault()
         {
@@ -38,20 +38,28 @@ namespace IronPerimeter.Gameplay
             var towers = new List<TowerData>();
             foreach (TowerKind kind in Enum.GetValues(typeof(TowerKind)))
             {
-                var s = balance.Tower(kind);
                 var data = CreateInstance<TowerData>();
                 data.name = kind.ToString();
                 data.kind = kind;
-                data.displayName = kind == TowerKind.MachineGun ? "Machine Gun" : kind.ToString();
-                data.cost = s.Cost;
-                data.range = s.Range;
-                data.minRange = s.MinRange;
-                data.fireInterval = s.FireInterval;
-                data.damage = s.Damage;
-                data.damageType = s.DamageType;
-                data.splashRadius = s.SplashRadius;
-                data.projectileSpeed = s.ProjectileSpeed;
+                data.displayName = DisplayName(kind);
                 data.color = DefaultTowerColor(kind);
+                data.levels = new TowerLevelData[balance.MaxLevel];
+                for (var level = 1; level <= balance.MaxLevel; level++)
+                {
+                    var s = balance.Tower(kind, level);
+                    data.levels[level - 1] = new TowerLevelData
+                    {
+                        cost = s.Cost,
+                        range = s.Range,
+                        minRange = s.MinRange,
+                        fireInterval = s.FireInterval,
+                        damage = s.Damage,
+                        damageType = s.DamageType,
+                        splashRadius = s.SplashRadius,
+                        projectileSpeed = s.ProjectileSpeed,
+                    };
+                }
+
                 towers.Add(data);
             }
 
@@ -72,9 +80,15 @@ namespace IronPerimeter.Gameplay
                 enemies.Add(data);
             }
 
+            var stages = new List<StageData>();
+            foreach (var stage in StageLibrary.CreateDefaults())
+            {
+                stages.Add(StageData.FromStageDef(stage));
+            }
+
             catalog.towers = towers.ToArray();
             catalog.enemies = enemies.ToArray();
-            catalog.levels = new[] { LevelData.FromLevelDef(LevelDef.CreateOutpostAlpha()) };
+            catalog.stages = stages.ToArray();
             return catalog;
         }
 
@@ -86,13 +100,38 @@ namespace IronPerimeter.Gameplay
                 enemyStats[i] = enemies[i].ToStats();
             }
 
-            var towerStats = new TowerStats[towers.Length];
+            var towerStats = new List<TowerStats>();
             for (var i = 0; i < towers.Length; i++)
             {
-                towerStats[i] = towers[i].ToStats();
+                for (var level = 1; level <= towers[i].MaxLevel; level++)
+                {
+                    towerStats.Add(towers[i].ToStats(level));
+                }
             }
 
-            return new BalanceData(enemyStats, towerStats, sellRefundRate);
+            return new BalanceData(enemyStats, towerStats.ToArray(), sellRefundRate);
+        }
+
+        public StageDef[] CreateStageDefs()
+        {
+            var defs = new StageDef[stages.Length];
+            for (var i = 0; i < defs.Length; i++)
+            {
+                defs[i] = stages[i].ToStageDef();
+            }
+
+            return defs;
+        }
+
+        public static string DisplayName(TowerKind kind)
+        {
+            switch (kind)
+            {
+                case TowerKind.MachineGun: return "Machine Gun";
+                case TowerKind.Sniper: return "Sniper";
+                case TowerKind.Mortar: return "Mortar";
+                default: return kind.ToString();
+            }
         }
 
         public TowerData Tower(TowerKind kind)

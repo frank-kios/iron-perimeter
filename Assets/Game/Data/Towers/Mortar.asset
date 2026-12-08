@@ -14,12 +14,29 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   kind: 2
   displayName: Mortar
-  cost: 140
-  range: 5
-  minRange: 1.5
-  fireInterval: 2.2
-  damage: 55
-  damageType: 2
-  splashRadius: 1.1
-  projectileSpeed: 6
   color: {r: 0.55, g: 0.45, b: 0.3, a: 1}
+  levels:
+  - cost: 140
+    range: 5
+    minRange: 1.5
+    fireInterval: 2.2
+    damage: 55
+    damageType: 2
+    splashRadius: 1.1
+    projectileSpeed: 6
+  - cost: 110
+    range: 5.5
+    minRange: 1.5
+    fireInterval: 2.1
+    damage: 85
+    damageType: 2
+    splashRadius: 1.25
+    projectileSpeed: 6
+  - cost: 200
+    range: 6
+    minRange: 1.5
+    fireInterval: 1.9
+    damage: 135
+    damageType: 2
+    splashRadius: 1.45
+    projectileSpeed: 6

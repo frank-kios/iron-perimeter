@@ -4,8 +4,8 @@ using UnityEngine;
 namespace IronPerimeter.Gameplay
 {
     /// <summary>
-    /// Owns one running battle: fixed-step simulation loop, views, camera and the optional demo autopilot.
-    /// Input and UI (M1d) talk to <see cref="Battle"/> through this object.
+    /// Owns the campaign flow and the running battle: stage select vs. battle, fixed-step simulation loop, views,
+    /// camera, progress saving and the optional demo autopilot. Input and UI talk to <see cref="Battle"/> through this object.
     /// </summary>
     public sealed class GameController : MonoBehaviour
     {
@@ -16,8 +16,15 @@ namespace IronPerimeter.Gameplay
         private float _accumulator;
         private float _autopilotTimer;
         private GreedyBot _autopilot;
+        private MaterialLibrary _materials;
+        private Camera _camera;
+        private bool _resultRecorded;
 
         public GameCatalog Catalog { get; private set; }
+
+        public StageDef[] Stages { get; private set; }
+
+        public CampaignProgress Progress { get; private set; }
 
         public Battle Battle { get; private set; }
 
@@ -31,7 +38,15 @@ namespace IronPerimeter.Gameplay
 
         public CameraRig CameraRig { get; private set; }
 
-        public BuildSession Session { get; private set; }
+        public SlotSession Session { get; private set; }
+
+        /// <summary>True while a stage is being played; false on the stage-select screen.</summary>
+        public bool InBattle => Battle != null;
+
+        public int StageIndex { get; private set; } = -1;
+
+        /// <summary>The finished battle unlocked the following stage for the first time.</summary>
+        public bool UnlockedNextStage { get; private set; }
 
         public bool Paused { get; set; }
 
@@ -44,45 +59,43 @@ namespace IronPerimeter.Gameplay
             set => _autopilot = value ? (_autopilot ?? GreedyBot.Default()) : null;
         }
 
-        public int LevelIndex { get; private set; }
-
-        public static GameController Create(Shader lit, Shader unlit, Camera camera, int levelIndex = 0)
+        public static GameController Create(Shader lit, Shader unlit, Camera camera)
         {
             var go = new GameObject("Game");
             var controller = go.AddComponent<GameController>();
-            controller.Initialize(lit, unlit, camera, levelIndex);
+            controller.Initialize(lit, unlit, camera);
             return controller;
         }
 
-        public void Restart() => Initialize(null, null, null, LevelIndex);
-
-        private MaterialLibrary _materials;
-        private Camera _camera;
-
-        private void Initialize(Shader lit, Shader unlit, Camera camera, int levelIndex)
+        private void Initialize(Shader lit, Shader unlit, Camera camera)
         {
-            if (_materials == null)
+            _materials = new MaterialLibrary(lit, unlit);
+            _camera = camera;
+            Catalog = GameCatalog.LoadOrDefault();
+            Stages = Catalog.CreateStageDefs();
+            Progress = ProgressStore.Load(Stages.Length);
+            CameraRig = gameObject.AddComponent<CameraRig>();
+            CameraRig.Initialize(_camera, new GridSpace(10f, 12f));
+            ShowMenu();
+        }
+
+        /// <summary>Starts a stage if it is unlocked. Returns false for locked or unknown stages.</summary>
+        public bool StartStage(int index)
+        {
+            if (index < 0 || index >= Stages.Length || !Progress.IsUnlocked(index))
             {
-                _materials = new MaterialLibrary(lit, unlit);
-                _camera = camera;
-                Catalog = GameCatalog.LoadOrDefault();
-            }
-            else
-            {
-                for (var i = transform.childCount - 1; i >= 0; i--)
-                {
-                    Destroy(transform.GetChild(i).gameObject);
-                }
+                return false;
             }
 
-            LevelIndex = Mathf.Clamp(levelIndex, 0, Catalog.levels.Length - 1);
-            var level = Catalog.levels[LevelIndex].ToLevelDef();
-            Battle = new Battle(level, Catalog.CreateBalance());
-            Session = new BuildSession(Battle);
+            ClearScene();
+            StageIndex = index;
+            var stage = Stages[index];
+            Battle = new Battle(stage, Catalog.CreateBalance());
+            Session = new SlotSession(Battle);
             Paused = false;
             SpeedMultiplier = 1;
-            Space = new GridSpace(Battle.Map.Width, Battle.Map.Height);
-            Art = new PlaceholderArt(_materials);
+            _resultRecorded = false;
+            UnlockedNextStage = false;
             _accumulator = 0f;
             _autopilotTimer = 0f;
             if (_autopilot != null)
@@ -90,9 +103,12 @@ namespace IronPerimeter.Gameplay
                 _autopilot = GreedyBot.Default();
             }
 
+            Space = new GridSpace(stage.Width, stage.Height);
+            Art = new PlaceholderArt(_materials);
+
             var mapGo = new GameObject("Map");
             mapGo.transform.SetParent(transform, false);
-            mapGo.AddComponent<MapView>().Build(Battle.Map, Space, Art);
+            mapGo.AddComponent<MapView>().Build(Battle, Space, Art);
 
             var fxGo = new GameObject("Effects");
             fxGo.transform.SetParent(transform, false);
@@ -102,26 +118,73 @@ namespace IronPerimeter.Gameplay
             var overlayGo = new GameObject("Overlay");
             overlayGo.transform.SetParent(transform, false);
             Overlay = overlayGo.AddComponent<OverlayView>();
-            Overlay.Build(Space, Art, Catalog);
+            Overlay.Build(Space, Art);
 
             var battleGo = new GameObject("Battle");
             battleGo.transform.SetParent(transform, false);
             BattleView = battleGo.AddComponent<BattleView>();
             BattleView.Initialize(Battle, Space, Art, Catalog, fx, CameraRig.Pitch);
 
-            if (CameraRig == null)
+            CameraRig.SetSpace(Space);
+            return true;
+        }
+
+        public void Restart()
+        {
+            if (StageIndex >= 0)
             {
-                CameraRig = gameObject.AddComponent<CameraRig>();
-                CameraRig.Initialize(_camera, Space);
+                StartStage(StageIndex);
             }
-            else
+        }
+
+        public bool HasNextStage => StageIndex >= 0 && Progress.HasNextStage(StageIndex) && Progress.IsUnlocked(StageIndex + 1);
+
+        public void StartNextStage()
+        {
+            if (HasNextStage)
             {
-                CameraRig.ResetView();
+                StartStage(StageIndex + 1);
             }
+        }
+
+        public void ExitToMenu()
+        {
+            ShowMenu();
+        }
+
+        private void ShowMenu()
+        {
+            ClearScene();
+            StageIndex = -1;
+            Paused = false;
+        }
+
+        private void ClearScene()
+        {
+            for (var i = transform.childCount - 1; i >= 0; i--)
+            {
+                var child = transform.GetChild(i);
+                if (child.GetComponent<CameraRig>() != null || child.name == "Background Camera")
+                {
+                    continue;
+                }
+
+                Destroy(child.gameObject);
+            }
+
+            Battle = null;
+            Session = null;
+            BattleView = null;
+            Overlay = null;
         }
 
         private void Update()
         {
+            if (Battle == null)
+            {
+                return;
+            }
+
             if (!Paused)
             {
                 _accumulator += Time.deltaTime * SpeedMultiplier;
@@ -141,6 +204,19 @@ namespace IronPerimeter.Gameplay
             }
 
             BattleView.Sync(Time.deltaTime);
+            RecordResult();
+        }
+
+        private void RecordResult()
+        {
+            if (_resultRecorded || Battle.Phase == BattlePhase.Playing)
+            {
+                return;
+            }
+
+            _resultRecorded = true;
+            UnlockedNextStage = Progress.RecordResult(StageIndex, Battle.Phase == BattlePhase.Won, Battle.Stars);
+            ProgressStore.Save(Progress);
         }
 
         private void OnApplicationPause(bool pauseStatus)
